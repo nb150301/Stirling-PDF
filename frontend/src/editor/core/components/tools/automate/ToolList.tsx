@@ -1,199 +1,235 @@
-import React from "react";
+import { Fragment, Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, Stack, Group } from "@mantine/core";
+import { Loader, Menu } from "@mantine/core";
 import { ActionIcon } from "@editor/ui/ActionIcon";
+import { Button } from "@editor/ui/Button";
 import { Icon } from "@editor/ui/Icon";
 import { AutomationTool } from "@editor/types/automation";
 import { ToolRegistry } from "@editor/data/toolsTaxonomy";
 import { ToolId } from "@editor/types/toolId";
 import ToolSelector from "@editor/components/tools/automate/ToolSelector";
-import AutomationEntry from "@editor/components/tools/automate/AutomationEntry";
+import AutomationStepCard, {
+  StepConnector,
+} from "@editor/components/tools/automate/AutomationStepCard";
+import {
+  defaultParametersFor,
+  summariseStepParameters,
+  toolDisplayName,
+} from "@editor/components/tools/automate/stepSummary";
+import classes from "@editor/components/tools/automate/Automate.module.css";
 
 interface ToolListProps {
-  tools: AutomationTool[];
+  steps: AutomationTool[];
   toolRegistry: Partial<ToolRegistry>;
-  onToolUpdate: (index: number, updates: Partial<AutomationTool>) => void;
-  onToolRemove: (index: number) => void;
-  onToolConfigure: (index: number) => void;
-  onToolAdd: () => void;
-  getToolName: (operation: string) => string;
-  getToolDefaultParameters: (operation: string) => Record<string, unknown>;
+  /** The one step whose settings are open, or null. */
+  expandedStepId: string | null;
+  /** A step just added: its picker opens straight away. */
+  pickerStepId?: string | null;
+  isStepReady: (step: AutomationTool) => boolean;
+  onToggleSettings: (stepId: string) => void;
+  onSelectTool: (index: number, operation: string) => void;
+  onParameterChange: (index: number, key: string, value: unknown) => void;
+  onChangeTool: (index: number) => void;
+  onRemove: (index: number) => void;
+  onMove: (index: number, delta: -1 | 1) => void;
+  onAdd: () => void;
 }
 
+/** The builder's step list: numbered cards, settings inline, actions per step. */
 export default function ToolList({
-  tools,
+  steps,
   toolRegistry,
-  onToolUpdate,
-  onToolRemove,
-  onToolConfigure,
-  onToolAdd,
-  getToolName,
-  getToolDefaultParameters,
+  expandedStepId,
+  pickerStepId = null,
+  isStepReady,
+  onToggleSettings,
+  onSelectTool,
+  onParameterChange,
+  onChangeTool,
+  onRemove,
+  onMove,
+  onAdd,
 }: ToolListProps) {
   const { t } = useTranslation();
 
-  const handleToolSelect = (index: number, newOperation: string) => {
-    const defaultParams = getToolDefaultParameters(newOperation);
-    const toolEntry = toolRegistry[newOperation as ToolId];
-    // If tool has no settingsComponent, it's automatically configured
-    const isConfigured = !toolEntry?.automationSettings;
+  const renderStep = (step: AutomationTool, index: number) => {
+    if (!step.operation) {
+      return (
+        <AutomationStepCard
+          index={index}
+          title={
+            <span style={{ color: "var(--c-text-muted)", fontWeight: 400 }}>
+              {t("automate.steps.chooseTool", "Choose a tool")}
+            </span>
+          }
+          actions={
+            <ActionIcon
+              variant="tertiary"
+              accent="neutral"
+              size="sm"
+              onClick={() => onRemove(index)}
+              aria-label={t("automate.steps.remove", "Remove step")}
+              title={t("automate.steps.remove", "Remove step")}
+            >
+              <Icon name="x" size={16} />
+            </ActionIcon>
+          }
+        >
+          <div className={classes.stepPicker}>
+            <ToolSelector
+              onSelect={(operation) => onSelectTool(index, operation)}
+              excludeTools={["automate"]}
+              toolRegistry={toolRegistry}
+              placeholder={t("automate.steps.searchTools", "Search tools…")}
+              defaultOpen={step.id === pickerStepId}
+            />
+          </div>
+        </AutomationStepCard>
+      );
+    }
 
-    onToolUpdate(index, {
-      operation: newOperation,
-      name: getToolName(newOperation),
-      configured: isConfigured,
-      parameters: defaultParams,
-    });
+    const entry = toolRegistry[step.operation as ToolId];
+    const SettingsComponent = entry?.automationSettings;
+    const expanded = expandedStepId === step.id && Boolean(SettingsComponent);
+    const ready = isStepReady(step);
+    const summary = summariseStepParameters(
+      t,
+      step.parameters,
+      defaultParametersFor(toolRegistry, step.operation),
+    );
+    const settingsLabel = t("automate.steps.settings", "Step settings");
+
+    const meta = !ready ? (
+      <button
+        type="button"
+        className={classes.warningChip}
+        onClick={() => {
+          if (!expanded) onToggleSettings(step.id);
+        }}
+      >
+        <Icon name="triangle-alert" size={12} />
+        {t("automate.steps.needsSettings", "Needs settings")}
+      </button>
+    ) : (
+      (summary ?? t("automate.steps.defaultSettings", "Default settings"))
+    );
+
+    return (
+      <AutomationStepCard
+        index={index}
+        title={toolDisplayName(t, toolRegistry, step.operation)}
+        meta={meta}
+        expanded={expanded}
+        actions={
+          <>
+            {SettingsComponent && (
+              <ActionIcon
+                variant="tertiary"
+                accent="neutral"
+                size="sm"
+                onClick={() => onToggleSettings(step.id)}
+                aria-label={settingsLabel}
+                aria-expanded={expanded}
+                title={settingsLabel}
+              >
+                <Icon name="sliders-horizontal" size={16} />
+              </ActionIcon>
+            )}
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <ActionIcon
+                  variant="tertiary"
+                  accent="neutral"
+                  size="sm"
+                  aria-label={t("automate.steps.menu", "More for step {{n}}", {
+                    n: index + 1,
+                  })}
+                >
+                  <Icon name="ellipsis-vertical" size={16} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<Icon name="arrow-up" size={16} />}
+                  disabled={index === 0}
+                  onClick={() => onMove(index, -1)}
+                >
+                  {t("automate.steps.moveUp", "Move up")}
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<Icon name="arrow-down" size={16} />}
+                  disabled={index === steps.length - 1}
+                  onClick={() => onMove(index, 1)}
+                >
+                  {t("automate.steps.moveDown", "Move down")}
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<Icon name="replace" size={16} />}
+                  onClick={() => onChangeTool(index)}
+                >
+                  {t("automate.steps.changeTool", "Change tool")}
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item
+                  leftSection={<Icon name="trash" size={16} />}
+                  style={{ color: "var(--c-danger)" }}
+                  onClick={() => onRemove(index)}
+                >
+                  {t("automate.steps.remove", "Remove step")}
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </>
+        }
+      >
+        {expanded && SettingsComponent && (
+          <div className={classes.stepSettings}>
+            <Suspense fallback={<Loader size="sm" />}>
+              <SettingsComponent
+                parameters={{
+                  ...defaultParametersFor(toolRegistry, step.operation),
+                  ...(step.parameters ?? {}),
+                }}
+                onParameterChange={(key, value) =>
+                  onParameterChange(index, String(key), value)
+                }
+                disabled={false}
+              />
+            </Suspense>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onToggleSettings(step.id)}
+              style={{ alignSelf: "flex-end" }}
+            >
+              {t("automate.steps.done", "Done")}
+            </Button>
+          </div>
+        )}
+      </AutomationStepCard>
+    );
   };
 
   return (
-    <div>
-      <Text
-        size="sm"
-        fw={500}
-        mb="xs"
-        style={{ color: "var(--mantine-color-text)" }}
-      >
-        {t("automate.creation.tools.selected", "Selected Tools")} (
-        {tools.length})
-      </Text>
-      <Stack gap="0">
-        {tools.map((tool, index) => (
-          <React.Fragment key={tool.id}>
-            <div
-              style={{
-                border: "1px solid var(--mantine-color-gray-2)",
-                borderRadius:
-                  tool.operation && !tool.configured
-                    ? "var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0"
-                    : "var(--mantine-radius-lg)",
-                backgroundColor: "var(--mantine-color-gray-2)",
-                position: "relative",
-                padding: "var(--mantine-spacing-xs)",
-                borderBottomWidth:
-                  tool.operation && !tool.configured ? "0" : "1px",
-              }}
-            >
-              {/* Delete X - centered vertically, anchored right */}
-              {index > 1 && (
-                <ActionIcon
-                  variant="tertiary"
-                  size="sm"
-                  hover={false}
-                  onClick={() => onToolRemove(index)}
-                  aria-label={t(
-                    "automate.creation.tools.remove",
-                    "Remove tool",
-                  )}
-                  title={t("automate.creation.tools.remove", "Remove tool")}
-                  style={{
-                    position: "absolute",
-                    top: "50%",
-                    right: "8px",
-                    transform: "translateY(-50%)",
-                    zIndex: 1,
-                    color: "var(--mantine-color-gray-6)",
-                  }}
-                >
-                  <Icon name="x" size={16} />
-                </ActionIcon>
-              )}
-
-              <div>
-                {/* Tool Selection Dropdown with inline settings cog */}
-                <Group gap="xs" align="center" wrap="nowrap">
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <ToolSelector
-                      key={`tool-selector-${tool.id}`}
-                      onSelect={(newOperation) =>
-                        handleToolSelect(index, newOperation)
-                      }
-                      excludeTools={["automate"]}
-                      toolRegistry={toolRegistry}
-                      selectedValue={tool.operation}
-                      placeholder={tool.name}
-                    />
-                  </div>
-
-                  {/* Settings cog - only show if tool is selected, aligned right */}
-                  {tool.operation && (
-                    <ActionIcon
-                      variant="tertiary"
-                      size="sm"
-                      onClick={() => onToolConfigure(index)}
-                      aria-label={t(
-                        "automate.creation.tools.configure",
-                        "Configure tool",
-                      )}
-                      title={t(
-                        "automate.creation.tools.configure",
-                        "Configure tool",
-                      )}
-                      style={{ color: "var(--mantine-color-gray-6)" }}
-                    >
-                      <Icon name="settings" size={16} />
-                    </ActionIcon>
-                  )}
-                </Group>
-              </div>
-            </div>
-            {/* Configuration status underneath */}
-            {tool.operation && !tool.configured && (
-              <div
-                style={{
-                  width: "100%",
-                  border: "1px solid var(--mantine-color-gray-2)",
-                  borderTop: "none",
-                  borderRadius:
-                    "0 0 var(--mantine-radius-lg) var(--mantine-radius-lg)",
-                  backgroundColor: "var(--c-active)",
-                  padding: "var(--mantine-spacing-xs)",
-                }}
-              >
-                <Text pl="md" size="xs">
-                  {t(
-                    "automate.creation.tools.notConfigured",
-                    "! Not Configured",
-                  )}
-                </Text>
-              </div>
-            )}
-            {index < tools.length - 1 && (
-              <div style={{ textAlign: "center", padding: "8px 0" }}>
-                <Text size="xs" c="dimmed">
-                  ↓
-                </Text>
-              </div>
-            )}
-          </React.Fragment>
+    <div className={classes.section}>
+      <span className={classes.fieldLabel}>
+        {t("automate.steps.label", "Steps")}
+      </span>
+      <p className={classes.hint}>
+        {t("automate.steps.hint", "Steps run in order, top to bottom.")}
+      </p>
+      <div className={classes.stepList} style={{ marginTop: "0.375rem" }}>
+        {steps.map((step, index) => (
+          <Fragment key={step.id}>
+            {index > 0 && <StepConnector />}
+            {renderStep(step, index)}
+          </Fragment>
         ))}
-
-        {/* Arrow before Add Tool Button */}
-        {tools.length > 0 && (
-          <div style={{ textAlign: "center", padding: "8px 0" }}>
-            <Text size="xs" c="dimmed">
-              ↓
-            </Text>
-          </div>
-        )}
-
-        {/* Add Tool Button */}
-        <div
-          style={{
-            border: "1px solid var(--mantine-color-gray-2)",
-            borderRadius: "var(--mantine-radius-sm)",
-            overflow: "hidden",
-          }}
-        >
-          <AutomationEntry
-            title={t("automate.creation.tools.addTool", "Add Tool")}
-            badgeIcon="circle-plus"
-            operations={[]}
-            onClick={onToolAdd}
-            keepIconColor={true}
-          />
-        </div>
-      </Stack>
+      </div>
+      <button type="button" className={classes.addStep} onClick={onAdd}>
+        <Icon name="plus" size={16} />
+        {t("automate.steps.add", "Add step")}
+      </button>
     </div>
   );
 }

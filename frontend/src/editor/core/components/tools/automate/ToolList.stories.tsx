@@ -3,26 +3,15 @@ import ToolList from "@editor/components/tools/automate/ToolList";
 import type { AutomationTool } from "@editor/types/automation";
 import type { ToolRegistry } from "@editor/data/toolsTaxonomy";
 
-// Kept empty: ToolSelector resolves `tool.operation` against this registry, and an
-// unmatched operation falls back to the search-input display rather than ToolButton
-// (which needs Hotkey/ToolWorkflow context this story doesn't mount).
+// Kept empty: ToolButton (rendered when the picker opens) needs Hotkey and
+// ToolWorkflow context this story doesn't mount, and an unknown operation falls
+// back to its id as the step name.
 const emptyToolRegistry: Partial<ToolRegistry> = {};
 
-const configuredTools: AutomationTool[] = [
-  {
-    id: "step-1",
-    operation: "compress",
-    name: "Compress",
-    configured: true,
-    parameters: {},
-  },
-  {
-    id: "step-2",
-    operation: "flatten",
-    name: "Flatten",
-    configured: false,
-    parameters: {},
-  },
+const steps: AutomationTool[] = [
+  { id: "step-1", operation: "compress", parameters: { compressionLevel: 7 } },
+  { id: "step-2", operation: "flatten", parameters: {} },
+  { id: "step-3", operation: "", parameters: {} },
 ];
 
 const meta = {
@@ -30,12 +19,15 @@ const meta = {
   component: ToolList,
   args: {
     toolRegistry: emptyToolRegistry,
-    onToolUpdate: () => {},
-    onToolRemove: () => {},
-    onToolConfigure: () => {},
-    onToolAdd: () => {},
-    getToolName: (operation: string) => operation,
-    getToolDefaultParameters: () => ({}),
+    expandedStepId: null,
+    isStepReady: (step: AutomationTool) => step.operation !== "",
+    onToggleSettings: () => {},
+    onSelectTool: () => {},
+    onParameterChange: () => {},
+    onChangeTool: () => {},
+    onRemove: () => {},
+    onMove: () => {},
+    onAdd: () => {},
   },
 } satisfies Meta<typeof ToolList>;
 export default meta;
@@ -44,12 +36,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   args: {
-    tools: configuredTools,
+    steps,
   },
 };
 
 export const Empty: Story = {
   args: {
-    tools: [],
+    steps: [],
   },
 };

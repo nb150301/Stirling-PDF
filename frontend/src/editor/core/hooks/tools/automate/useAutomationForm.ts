@@ -1,13 +1,15 @@
-import { useState, useEffect, useCallback } from "react";
-import { useTranslation } from "react-i18next";
+import { useCallback, useMemo, useState } from "react";
 import {
-  AutomationTool,
   AutomationConfig,
   AutomationMode,
+  AutomationOperation,
+  AutomationTool,
 } from "@editor/types/automation";
-import { AUTOMATION_CONSTANTS } from "@editor/constants/automation";
 import { ToolRegistry } from "@editor/data/toolsTaxonomy";
-import { ToolId } from "@editor/types/toolId";
+import {
+  defaultParametersFor,
+  isStepReady,
+} from "@editor/components/tools/automate/stepSummary";
 
 interface UseAutomationFormProps {
   mode: AutomationMode;
@@ -15,132 +17,200 @@ interface UseAutomationFormProps {
   toolRegistry: Partial<ToolRegistry>;
 }
 
+/** Why Save is unavailable, in the order the user should fix it. */
+export type SaveBlocker =
+  | { kind: "name" }
+  | { kind: "noSteps" }
+  | { kind: "stepNeedsSettings"; index: number };
+
+interface FormSnapshot {
+  name: string;
+  description: string;
+  icon: string;
+  steps: AutomationTool[];
+}
+
+let stepIdCounter = 0;
+function newStepId(): string {
+  stepIdCounter += 1;
+  return `step-${Date.now()}-${stepIdCounter}`;
+}
+
+function emptyStep(): AutomationTool {
+  return { id: newStepId(), operation: "", parameters: {} };
+}
+
+function buildInitialSnapshot(
+  mode: AutomationMode,
+  existingAutomation: AutomationConfig | undefined,
+  toolRegistry: Partial<ToolRegistry>,
+): FormSnapshot {
+  if (mode === AutomationMode.CREATE || !existingAutomation) {
+    return {
+      name: "",
+      description: "",
+      // A saved entry always carries a valid icon key, so the picker and the
+      // saved row agree on what the user chose.
+      icon: "SettingsIcon",
+      steps: [emptyStep()],
+    };
+  }
+  return {
+    name: existingAutomation.name || "",
+    description: existingAutomation.description || "",
+    icon: existingAutomation.icon || "SettingsIcon",
+    steps: (existingAutomation.operations || []).map((op) => {
+      const operation = typeof op === "string" ? op : op.operation;
+      const saved = typeof op === "object" ? op.parameters || {} : {};
+      return {
+        id: newStepId(),
+        operation,
+        parameters: {
+          ...defaultParametersFor(toolRegistry, operation),
+          ...saved,
+        },
+      };
+    }),
+  };
+}
+
+function toOperations(steps: AutomationTool[]): AutomationOperation[] {
+  return steps
+    .filter((step) => step.operation !== "")
+    .map((step) => ({
+      operation: step.operation,
+      parameters: step.parameters || {},
+    }));
+}
+
+function comparable(snapshot: FormSnapshot): string {
+  return JSON.stringify({
+    name: snapshot.name.trim(),
+    description: snapshot.description.trim(),
+    icon: snapshot.icon,
+    operations: toOperations(snapshot.steps),
+  });
+}
+
+/**
+ * Builder form state. Seeded once on mount from `existingAutomation`, so the
+ * caller remounts (keys) the builder to start a new session. Empty step slots
+ * are dropped on save rather than blocking it.
+ */
 export function useAutomationForm({
   mode,
   existingAutomation,
   toolRegistry,
 }: UseAutomationFormProps) {
-  const { t } = useTranslation();
-
-  const [automationName, setAutomationName] = useState("");
-  const [automationDescription, setAutomationDescription] = useState("");
-  // Default to "SettingsIcon" so the saved entry always has a valid icon key
-  // matching what the IconSelector renders visually. Saving an empty string
-  // here would round-trip into a fallback cog, making it look like the
-  // picker silently lost the user's choice.
-  const [automationIcon, setAutomationIcon] = useState<string>("SettingsIcon");
-  const [selectedTools, setSelectedTools] = useState<AutomationTool[]>([]);
-
-  const getToolName = useCallback(
-    (operation: string) => {
-      const tool = toolRegistry?.[operation as ToolId];
-      return tool?.name || t(`tools.${operation}.name`, operation);
-    },
-    [toolRegistry, t],
+  const [initial] = useState(() =>
+    buildInitialSnapshot(mode, existingAutomation, toolRegistry),
   );
+  const [automationName, setAutomationName] = useState(initial.name);
+  const [automationDescription, setAutomationDescription] = useState(
+    initial.description,
+  );
+  const [automationIcon, setAutomationIcon] = useState(initial.icon);
+  const [steps, setSteps] = useState<AutomationTool[]>(initial.steps);
 
-  const getToolDefaultParameters = useCallback(
-    (operation: string): Record<string, unknown> => {
-      const config = toolRegistry[operation as ToolId]?.operationConfig;
-      if (config?.defaultParameters) {
-        return { ...config.defaultParameters };
-      }
-      return {};
+  const addStep = useCallback((): string => {
+    const step = emptyStep();
+    setSteps((prev) => [...prev, step]);
+    return step.id;
+  }, []);
+
+  const removeStep = useCallback((index: number) => {
+    setSteps((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const moveStep = useCallback((index: number, delta: -1 | 1) => {
+    setSteps((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }, []);
+
+  const setStepTool = useCallback(
+    (index: number, operation: string) => {
+      setSteps((prev) =>
+        prev.map((step, i) =>
+          i === index
+            ? {
+                ...step,
+                operation,
+                parameters: defaultParametersFor(toolRegistry, operation),
+              }
+            : step,
+        ),
+      );
     },
     [toolRegistry],
   );
 
-  // Initialize based on mode and existing automation
-  useEffect(() => {
-    if (
-      (mode === AutomationMode.SUGGESTED || mode === AutomationMode.EDIT) &&
-      existingAutomation
-    ) {
-      setAutomationName(existingAutomation.name || "");
-      setAutomationDescription(existingAutomation.description || "");
-      setAutomationIcon(existingAutomation.icon || "SettingsIcon");
-
-      const operations = existingAutomation.operations || [];
-      const tools = operations.map((op, index) => {
-        const operation = typeof op === "string" ? op : op.operation;
-        const toolEntry = toolRegistry[operation as ToolId];
-        // If tool has no settingsComponent, it's automatically configured
-        const isConfigured =
-          mode === AutomationMode.EDIT ? true : !toolEntry?.automationSettings;
-
-        return {
-          id: `${operation}-${Date.now()}-${index}`,
-          operation: operation,
-          name: getToolName(operation),
-          configured: isConfigured,
-          parameters:
-            typeof op === "object"
-              ? {
-                  ...getToolDefaultParameters(operation),
-                  ...(op.parameters || {}),
-                }
-              : getToolDefaultParameters(operation),
-        };
-      });
-
-      setSelectedTools(tools);
-    } else if (mode === AutomationMode.CREATE && selectedTools.length === 0) {
-      // Initialize with default empty tools for new automation
-      const defaultTools = Array.from(
-        { length: AUTOMATION_CONSTANTS.DEFAULT_TOOL_COUNT },
-        (_, index) => ({
-          id: `tool-${index + 1}-${Date.now()}`,
-          operation: "",
-          name: t("automate.creation.tools.selectTool", "Select a tool..."),
-          configured: false,
-          parameters: {},
-        }),
+  const setStepParameter = useCallback(
+    (index: number, key: string, value: unknown) => {
+      setSteps((prev) =>
+        prev.map((step, i) =>
+          i === index
+            ? {
+                ...step,
+                parameters: { ...(step.parameters ?? {}), [key]: value },
+              }
+            : step,
+        ),
       );
-      setSelectedTools(defaultTools);
+    },
+    [],
+  );
+
+  const clearStepTool = useCallback((index: number) => {
+    setSteps((prev) =>
+      prev.map((step, i) =>
+        i === index ? { ...step, operation: "", parameters: {} } : step,
+      ),
+    );
+  }, []);
+
+  const stepReady = useCallback(
+    (step: AutomationTool) =>
+      isStepReady(toolRegistry, step.operation, step.parameters),
+    [toolRegistry],
+  );
+
+  const saveBlocker = useMemo((): SaveBlocker | null => {
+    if (automationName.trim() === "") return { kind: "name" };
+    if (!steps.some((step) => step.operation !== "")) {
+      return { kind: "noSteps" };
     }
-  }, [mode, existingAutomation, t, getToolName, getToolDefaultParameters]);
-
-  const addTool = (operation: string) => {
-    const toolEntry = toolRegistry[operation as ToolId];
-    // If tool has no settingsComponent, it's automatically configured
-    const isConfigured = !toolEntry?.automationSettings;
-
-    const newTool: AutomationTool = {
-      id: `${operation}-${Date.now()}`,
-      operation,
-      name: getToolName(operation),
-      configured: isConfigured,
-      parameters: getToolDefaultParameters(operation),
-    };
-
-    setSelectedTools([...selectedTools, newTool]);
-  };
-
-  const removeTool = (index: number) => {
-    if (selectedTools.length <= AUTOMATION_CONSTANTS.MIN_TOOL_COUNT) return;
-    setSelectedTools(selectedTools.filter((_, i) => i !== index));
-  };
-
-  const updateTool = (index: number, updates: Partial<AutomationTool>) => {
-    const updatedTools = [...selectedTools];
-    updatedTools[index] = { ...updatedTools[index], ...updates };
-    setSelectedTools(updatedTools);
-  };
-
-  const hasUnsavedChanges = () => {
-    return (
-      automationName.trim() !== "" ||
-      selectedTools.some((tool) => tool.operation !== "" || tool.configured)
+    const index = steps.findIndex(
+      (step) => step.operation !== "" && !stepReady(step),
     );
-  };
+    if (index >= 0) return { kind: "stepNeedsSettings", index };
+    return null;
+  }, [automationName, steps, stepReady]);
 
-  const canSaveAutomation = () => {
-    return (
-      automationName.trim() !== "" &&
-      selectedTools.length > 0 &&
-      selectedTools.every((tool) => tool.configured && tool.operation !== "")
-    );
-  };
+  const isDirty = useMemo(
+    () =>
+      comparable({
+        name: automationName,
+        description: automationDescription,
+        icon: automationIcon,
+        steps,
+      }) !== comparable(initial),
+    [automationName, automationDescription, automationIcon, steps, initial],
+  );
+
+  const buildAutomationData = useCallback(
+    () => ({
+      name: automationName.trim(),
+      description: automationDescription.trim(),
+      icon: automationIcon,
+      operations: toOperations(steps),
+    }),
+    [automationName, automationDescription, automationIcon, steps],
+  );
 
   return {
     automationName,
@@ -149,14 +219,16 @@ export function useAutomationForm({
     setAutomationDescription,
     automationIcon,
     setAutomationIcon,
-    selectedTools,
-    setSelectedTools,
-    addTool,
-    removeTool,
-    updateTool,
-    hasUnsavedChanges,
-    canSaveAutomation,
-    getToolName,
-    getToolDefaultParameters,
+    steps,
+    addStep,
+    removeStep,
+    moveStep,
+    setStepTool,
+    setStepParameter,
+    clearStepTool,
+    stepReady,
+    saveBlocker,
+    isDirty,
+    buildAutomationData,
   };
 }

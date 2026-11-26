@@ -1,14 +1,17 @@
 import { describe, expect, test, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import AutomationEntry from "@editor/components/tools/automate/AutomationEntry";
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }),
+  useTranslation: () => ({
+    t: (_key: string, fallback: string, opts?: { title?: string }) =>
+      opts?.title ? fallback.replace("{{title}}", opts.title) : fallback,
+  }),
 }));
 
-describe("AutomationEntry tooltip chain", () => {
-  test("keeps each arrow on the same line as the step it points to", async () => {
+describe("AutomationEntry", () => {
+  test("shows the step chain inline, in order, without hovering", () => {
     render(
       <MantineProvider>
         <AutomationEntry
@@ -19,26 +22,15 @@ describe("AutomationEntry tooltip chain", () => {
       </MantineProvider>,
     );
 
-    fireEvent.focusIn(screen.getByRole("button", { name: /Clean up/ }));
-
-    const steps = await screen.findAllByTestId(
-      "automation-chain-step",
-      {},
-      { timeout: 3000 },
-    );
+    const steps = screen.getAllByTestId("automation-chain-step");
     expect(steps.map((step) => step.textContent)).toEqual([
       "sanitize",
       "→flatten",
       "→compress",
     ]);
-    for (const step of steps) {
-      expect(step.style.whiteSpace).toBe("nowrap");
-    }
   });
-});
 
-describe("AutomationEntry subtitle", () => {
-  test("shows the subtitle under a title capped at two lines", () => {
+  test("shows the subtitle in place of the chain", () => {
     render(
       <MantineProvider>
         <AutomationEntry
@@ -50,13 +42,26 @@ describe("AutomationEntry subtitle", () => {
       </MantineProvider>,
     );
 
-    const title = screen.getByText("OCR → Compress → Add Password");
-    const subtitle = screen.getByText("You ran this 38 times");
-    expect(title.getAttribute("data-line-clamp")).toBe("true");
-    expect(title.style.getPropertyValue("--text-line-clamp")).toBe("2");
+    expect(screen.getByText("You ran this 38 times")).toBeTruthy();
+    expect(screen.queryByTestId("automation-chain-step")).toBeNull();
+  });
+
+  test("labels the actions menu with the automation's name", () => {
+    render(
+      <MantineProvider>
+        <AutomationEntry
+          title="Invoice cleanup"
+          operations={["rotate"]}
+          onClick={() => {}}
+          actions={[
+            { key: "edit", label: "Edit", icon: "pencil", onClick: () => {} },
+          ]}
+        />
+      </MantineProvider>,
+    );
+
     expect(
-      title.compareDocumentPosition(subtitle) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      screen.getByRole("button", { name: "Open menu for Invoice cleanup" }),
     ).toBeTruthy();
   });
 });

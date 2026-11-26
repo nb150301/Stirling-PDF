@@ -1,18 +1,15 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useViewScopedFiles } from "@editor/hooks/tools/shared/useViewScopedFiles";
+import { Modal, Stack, Text, Group } from "@mantine/core";
 import { useNavigationActions } from "@editor/contexts/NavigationContext";
 import { useToolWorkflow } from "@editor/contexts/ToolWorkflowContext";
-
-import {
-  createToolFlow,
-  type MiddleStepConfig,
-} from "@editor/components/tools/shared/createToolFlow";
-import { createFilesToolStep } from "@editor/components/tools/shared/FilesToolStep";
 import AutomationSelection from "@editor/components/tools/automate/AutomationSelection";
 import AutomationCreation from "@editor/components/tools/automate/AutomationCreation";
 import AutomationRun from "@editor/components/tools/automate/AutomationRun";
-
+import type { AutomationAction } from "@editor/components/tools/automate/AutomationActionsMenu";
+import classes from "@editor/components/tools/automate/Automate.module.css";
+import { Button } from "@editor/ui/Button";
+import { Z_INDEX_AUTOMATE_MODAL } from "@editor/styles/zIndex";
 import { useAutomateOperation } from "@editor/hooks/tools/automate/useAutomateOperation";
 import { BaseToolProps } from "@editor/types/tool";
 import { useToolRegistry } from "@editor/contexts/ToolRegistryContext";
@@ -21,28 +18,37 @@ import {
   AutomationConfig,
   AutomationStepData,
   AutomationMode,
-  AutomationStep,
 } from "@editor/types/automation";
 import { AUTOMATION_STEPS } from "@editor/constants/automation";
+import {
+  downloadAutomationConfig,
+  downloadFolderScanningConfig,
+} from "@editor/utils/automationConverter";
 
+const LIBRARY: AutomationStepData = { step: AUTOMATION_STEPS.SELECTION };
+
+/**
+ * One surface with three modes rather than accordion steps: the library
+ * (SELECTION), one automation's workspace where it is previewed, run and its
+ * results reviewed (RUN), and the builder as a focused mode (CREATION).
+ */
 const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   const { t } = useTranslation();
-  const selectedFiles = useViewScopedFiles();
-  const { actions } = useNavigationActions();
+  const { actions: navigationActions } = useNavigationActions();
   const { registerToolReset } = useToolWorkflow();
 
-  const [currentStep, setCurrentStep] = useState<AutomationStep>(
-    AUTOMATION_STEPS.SELECTION,
+  const [view, setView] = useState<AutomationStepData>(LIBRARY);
+  // Remounts the builder per session so its form seeds from the automation.
+  const [builderSession, setBuilderSession] = useState(0);
+  // Where Cancel in the builder returns to: the workspace it was opened from, or the library.
+  const [builderReturn, setBuilderReturn] =
+    useState<AutomationStepData>(LIBRARY);
+  const [pendingDelete, setPendingDelete] = useState<AutomationConfig | null>(
+    null,
   );
-  const [stepData, setStepData] = useState<AutomationStepData>({
-    step: AUTOMATION_STEPS.SELECTION,
-  });
 
   const automateOperation = useAutomateOperation();
   const { regularTools: toolRegistry } = useToolRegistry();
-  const hasResults =
-    automateOperation.files.length > 0 ||
-    automateOperation.downloadUrl !== null;
   const {
     savedAutomations,
     deleteAutomation,
@@ -51,241 +57,224 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
     importAutomation,
   } = useSavedAutomations();
 
-  // Use ref to store the latest reset function to avoid closure issues
-  const resetFunctionRef = React.useRef<() => void>(null);
-
-  // Update ref with latest reset function
-  resetFunctionRef.current = () => {
-    automateOperation.resetResults();
-    automateOperation.clearError();
-    setCurrentStep(AUTOMATION_STEPS.SELECTION);
-    setStepData({ step: AUTOMATION_STEPS.SELECTION });
-  };
-
-  const handleUndo = async () => {
-    await automateOperation.undoOperation();
-    onPreviewFile?.(null);
-  };
-
-  // Register reset function with the tool workflow context - only once on mount
-  useEffect(() => {
-    const stableResetFunction = () => {
-      if (resetFunctionRef.current) {
-        resetFunctionRef.current();
-      }
-    };
-
-    registerToolReset("automate", stableResetFunction);
-  }, [registerToolReset]); // Only depend on registerToolReset which should be stable
-
-  const handleStepChange = (data: AutomationStepData) => {
-    // If navigating away from run step, reset automation results
+  const go = (next: AutomationStepData) => {
     if (
-      currentStep === AUTOMATION_STEPS.RUN &&
-      data.step !== AUTOMATION_STEPS.RUN
+      next.step !== AUTOMATION_STEPS.RUN ||
+      next.automation?.id !== view.automation?.id
     ) {
-      automateOperation.resetResults();
-    }
-
-    // If navigating to selection step, always clear results
-    if (data.step === AUTOMATION_STEPS.SELECTION) {
       automateOperation.resetResults();
       automateOperation.clearError();
     }
-
-    // If navigating to run step with a different automation, reset results
-    if (
-      data.step === AUTOMATION_STEPS.RUN &&
-      data.automation &&
-      stepData.automation &&
-      data.automation.id !== stepData.automation.id
-    ) {
-      automateOperation.resetResults();
-    }
-
-    setStepData(data);
-    setCurrentStep(data.step);
+    setView(next);
   };
 
-  const handleComplete = () => {
-    // Reset automation results when completing
+  const resetRef = useRef<() => void>(() => {});
+  resetRef.current = () => {
     automateOperation.resetResults();
+    automateOperation.clearError();
+    setView(LIBRARY);
+  };
+  useEffect(() => {
+    registerToolReset("automate", () => resetRef.current());
+  }, [registerToolReset]);
 
-    // Reset to selection step
-    setCurrentStep(AUTOMATION_STEPS.SELECTION);
-    setStepData({ step: AUTOMATION_STEPS.SELECTION });
-    onComplete?.([]); // Pass empty array since automation creation doesn't produce files
+  const openBuilder = (
+    mode: AutomationMode,
+    automation?: AutomationConfig,
+    focusStepIndex?: number,
+  ) => {
+    setBuilderReturn(view.step === AUTOMATION_STEPS.RUN ? view : LIBRARY);
+    setBuilderSession((n) => n + 1);
+    go({ step: AUTOMATION_STEPS.CREATION, mode, automation, focusStepIndex });
   };
 
-  const renderCurrentStep = () => {
-    switch (currentStep) {
-      case AUTOMATION_STEPS.SELECTION:
+  const savedActions = (automation: AutomationConfig): AutomationAction[] => [
+    {
+      key: "edit",
+      label: t("edit", "Edit"),
+      icon: "pencil",
+      onClick: () => openBuilder(AutomationMode.EDIT, automation),
+    },
+    {
+      key: "export",
+      label: t("automate.export", "Export"),
+      icon: "download",
+      onClick: () => downloadAutomationConfig(automation),
+    },
+    {
+      key: "exportFolderScan",
+      label: t(
+        "automate.exportForFolderScanning",
+        "Export for Folder Scanning",
+      ),
+      icon: "download",
+      onClick: () => downloadFolderScanningConfig(automation, toolRegistry),
+    },
+    {
+      key: "delete",
+      label: t("delete", "Delete"),
+      icon: "trash",
+      danger: true,
+      separated: true,
+      onClick: () => setPendingDelete(automation),
+    },
+  ];
+
+  const suggestedActions = (
+    automation: AutomationConfig,
+  ): AutomationAction[] => [
+    {
+      key: "customise",
+      label: t("automate.customize", "Customize"),
+      icon: "sliders-horizontal",
+      onClick: () => openBuilder(AutomationMode.SUGGESTED, automation),
+    },
+    {
+      key: "copy",
+      label: t("automate.copyToSaved", "Copy to Saved"),
+      icon: "copy",
+      onClick: async () => {
+        try {
+          await copyFromSuggested(automation);
+        } catch (error) {
+          console.error("Failed to copy suggested automation:", error);
+          onError?.(`Failed to copy automation: ${automation.name}`);
+        }
+      },
+    },
+  ];
+
+  const confirmDelete = async () => {
+    const automation = pendingDelete;
+    setPendingDelete(null);
+    if (!automation) return;
+    try {
+      await deleteAutomation(automation.id);
+      if (view.automation?.id === automation.id) go(LIBRARY);
+    } catch (error) {
+      console.error("Failed to delete automation:", error);
+      onError?.(`Failed to delete automation: ${automation.name}`);
+    }
+  };
+
+  const renderView = () => {
+    switch (view.step) {
+      case AUTOMATION_STEPS.CREATION:
+        if (!view.mode) return null;
+        return (
+          <AutomationCreation
+            key={builderSession}
+            mode={view.mode}
+            existingAutomation={view.automation}
+            focusStepIndex={view.focusStepIndex}
+            onBack={() => go(builderReturn)}
+            onComplete={(saved) => {
+              refreshAutomations();
+              go({
+                step: AUTOMATION_STEPS.RUN,
+                automation: saved,
+                source: "saved",
+              });
+            }}
+            toolRegistry={toolRegistry}
+          />
+        );
+
+      case AUTOMATION_STEPS.RUN: {
+        const automation = view.automation;
+        if (!automation) return null;
+        const isSaved = view.source === "saved";
+        return (
+          <AutomationRun
+            automation={automation}
+            automateOperation={automateOperation}
+            actions={
+              isSaved ? savedActions(automation) : suggestedActions(automation)
+            }
+            onBack={() => go(LIBRARY)}
+            onDone={() => {
+              go(LIBRARY);
+              onComplete?.([]);
+            }}
+            onEditStep={(index) =>
+              openBuilder(
+                isSaved ? AutomationMode.EDIT : AutomationMode.SUGGESTED,
+                automation,
+                index,
+              )
+            }
+            onFileClick={(file) => {
+              onPreviewFile?.(file);
+              navigationActions.setWorkbench("viewer");
+            }}
+            onUndo={async () => {
+              await automateOperation.undoOperation();
+              onPreviewFile?.(null);
+            }}
+          />
+        );
+      }
+
+      default:
         return (
           <AutomationSelection
             savedAutomations={savedAutomations}
-            onCreateNew={() =>
-              handleStepChange({
-                step: AUTOMATION_STEPS.CREATION,
-                mode: AutomationMode.CREATE,
-              })
+            onCreateNew={() => openBuilder(AutomationMode.CREATE)}
+            onOpenSaved={(automation) =>
+              go({ step: AUTOMATION_STEPS.RUN, automation, source: "saved" })
             }
-            onRun={(automation: AutomationConfig) =>
-              handleStepChange({ step: AUTOMATION_STEPS.RUN, automation })
-            }
-            onEdit={(automation: AutomationConfig) =>
-              handleStepChange({
-                step: AUTOMATION_STEPS.CREATION,
-                mode: AutomationMode.EDIT,
+            onOpenSuggested={(automation) =>
+              go({
+                step: AUTOMATION_STEPS.RUN,
                 automation,
+                source: "suggested",
               })
             }
-            onDelete={async (automation: AutomationConfig) => {
-              try {
-                await deleteAutomation(automation.id);
-              } catch (error) {
-                console.error("Failed to delete automation:", error);
-                onError?.(`Failed to delete automation: ${automation.name}`);
-              }
-            }}
-            onCopyFromSuggested={async (suggestedAutomation) => {
-              try {
-                await copyFromSuggested(suggestedAutomation);
-              } catch (error) {
-                console.error("Failed to copy suggested automation:", error);
-                onError?.(
-                  `Failed to copy automation: ${suggestedAutomation.name}`,
-                );
-              }
-            }}
-            onCreateFromActivity={(automation: AutomationConfig) =>
-              handleStepChange({
-                step: AUTOMATION_STEPS.CREATION,
-                mode: AutomationMode.SUGGESTED,
-                automation,
-              })
+            savedActions={savedActions}
+            suggestedActions={suggestedActions}
+            onCreateFromActivity={(automation) =>
+              openBuilder(AutomationMode.SUGGESTED, automation)
             }
             onImportAutomation={importAutomation}
             onImportError={(message) => onError?.(message)}
             toolRegistry={toolRegistry}
           />
         );
-
-      case AUTOMATION_STEPS.CREATION:
-        if (!stepData.mode) {
-          console.error("Creation mode is undefined");
-          return null;
-        }
-        return (
-          <AutomationCreation
-            mode={stepData.mode}
-            existingAutomation={stepData.automation}
-            onBack={() =>
-              handleStepChange({ step: AUTOMATION_STEPS.SELECTION })
-            }
-            onComplete={() => {
-              refreshAutomations();
-              handleStepChange({ step: AUTOMATION_STEPS.SELECTION });
-            }}
-            toolRegistry={toolRegistry}
-          />
-        );
-
-      case AUTOMATION_STEPS.RUN:
-        if (!stepData.automation) {
-          console.error("Automation config is undefined");
-          return null;
-        }
-        return (
-          <AutomationRun
-            automation={stepData.automation}
-            onComplete={handleComplete}
-            automateOperation={automateOperation}
-          />
-        );
-
-      default:
-        return <div>{t("automate.invalidStep", "Invalid step")}</div>;
     }
   };
 
-  const createStep = (
-    title: string,
-    props: Omit<MiddleStepConfig, "title" | "content">,
-    content?: React.ReactNode,
-  ) => ({
-    title,
-    ...props,
-    content,
-  });
-
-  // Always create files step to avoid conditional hook calls
-  const filesStep = createFilesToolStep(createStep, {
-    selectedFiles,
-    isCollapsed: hasResults,
-  });
-
-  const automationSteps = [
-    createStep(
-      t("automate.selection.title", "Automation Selection"),
-      {
-        isVisible: true,
-        isCollapsed: currentStep !== AUTOMATION_STEPS.SELECTION,
-        onCollapsedClick: () => {
-          // Clear results when clicking back to selection
-          automateOperation.resetResults();
-          setCurrentStep(AUTOMATION_STEPS.SELECTION);
-          setStepData({ step: AUTOMATION_STEPS.SELECTION });
-        },
-      },
-      currentStep === AUTOMATION_STEPS.SELECTION ? renderCurrentStep() : null,
-    ),
-
-    createStep(
-      stepData.mode === AutomationMode.EDIT
-        ? t("automate.creation.editTitle", "Edit Automation")
-        : t("automate.creation.createTitle", "Create Automation"),
-      {
-        isVisible: currentStep === AUTOMATION_STEPS.CREATION,
-        isCollapsed: false,
-      },
-      currentStep === AUTOMATION_STEPS.CREATION ? renderCurrentStep() : null,
-    ),
-
-    // Files step - only visible during run mode
-    {
-      ...filesStep,
-      isVisible: currentStep === AUTOMATION_STEPS.RUN,
-    },
-
-    // Run step
-    createStep(
-      t("automate.run.title", "Run Automation"),
-      {
-        isVisible: currentStep === AUTOMATION_STEPS.RUN,
-        isCollapsed: hasResults,
-      },
-      currentStep === AUTOMATION_STEPS.RUN ? renderCurrentStep() : null,
-    ),
-  ];
-
-  return createToolFlow({
-    files: {
-      selectedFiles: currentStep === AUTOMATION_STEPS.RUN ? selectedFiles : [],
-      isCollapsed: currentStep !== AUTOMATION_STEPS.RUN || hasResults,
-      isVisible: false, // Hide the default files step since we add our own
-    },
-    steps: automationSteps,
-    review: {
-      isVisible: hasResults && currentStep === AUTOMATION_STEPS.RUN,
-      operation: automateOperation,
-      title: t("automate.reviewTitle", "Automation Results"),
-      onFileClick: (file: File) => {
-        onPreviewFile?.(file);
-        actions.setWorkbench("viewer");
-      },
-      onUndo: handleUndo,
-    },
-  });
+  return (
+    <div className={classes.surface}>
+      {renderView()}
+      <Modal
+        opened={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        title={t("automate.delete.title", "Delete automation?")}
+        centered
+        zIndex={Z_INDEX_AUTOMATE_MODAL}
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            {t(
+              "automate.delete.message",
+              "“{{name}}” will be removed from your saved automations. This can't be undone.",
+              {
+                name: pendingDelete?.name ?? "",
+              },
+            )}
+          </Text>
+          <Group gap="sm" justify="flex-end">
+            <Button variant="secondary" onClick={() => setPendingDelete(null)}>
+              {t("automate.delete.cancel", "Cancel")}
+            </Button>
+            <Button accent="danger" onClick={confirmDelete}>
+              {t("automate.delete.confirm", "Delete")}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </div>
+  );
 };
 
 export default Automate;
