@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Loader } from "@mantine/core";
 import { Icon } from "@editor/ui/Icon";
 import type { ExecutionStep } from "@editor/types/automation";
@@ -14,6 +14,11 @@ interface AutomationStepCardProps {
   expanded?: boolean;
   /** Draws the card and its number in the warning colour until it is opened. */
   needsSettings?: boolean;
+  /**
+   * Makes the head clickable. Clicks on a control inside the head, or in a
+   * portal it opens (a menu), go to that control instead.
+   */
+  onHeadClick?: () => void;
   /** Rendered under the head: the tool picker, the settings, or a step error. */
   children?: ReactNode;
 }
@@ -40,6 +45,14 @@ function StepBadge({
   );
 }
 
+function isOwnHeadClick(event: MouseEvent<HTMLDivElement>): boolean {
+  const target = event.target as Element;
+  return (
+    event.currentTarget.contains(target) &&
+    !target.closest("button, a, input, select, textarea, label")
+  );
+}
+
 /** One step, drawn the same in the builder and the workspace. */
 export default function AutomationStepCard({
   index,
@@ -49,6 +62,7 @@ export default function AutomationStepCard({
   actions,
   expanded = false,
   needsSettings = false,
+  onHeadClick,
   children,
 }: AutomationStepCardProps) {
   return (
@@ -57,9 +71,18 @@ export default function AutomationStepCard({
       data-expanded={expanded || undefined}
       data-needs-settings={needsSettings || undefined}
       data-status={status}
+      data-clickable={onHeadClick ? true : undefined}
       data-testid="automation-step-card"
     >
-      <div className={classes.stepHead}>
+      <div
+        className={classes.stepHead}
+        onClick={
+          onHeadClick &&
+          ((event) => {
+            if (isOwnHeadClick(event)) onHeadClick();
+          })
+        }
+      >
         <StepBadge index={index} status={status} />
         <div className={classes.stepText}>
           <span className={classes.stepTitle}>{title}</span>

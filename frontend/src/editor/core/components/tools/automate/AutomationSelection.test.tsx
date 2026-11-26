@@ -65,9 +65,6 @@ describe("AutomationSelection", () => {
     renderSelection();
     expect(screen.getByText("Frequent workflows")).toBeTruthy();
     expect(screen.queryByText("From your activity")).toBeNull();
-    expect(
-      screen.getByText("Colleagues ran this {{count, number}} times"),
-    ).toBeTruthy();
   });
 
   test("offers New and Import as visible header actions", () => {
@@ -85,11 +82,9 @@ describe("AutomationSelection", () => {
     expect(screen.getByRole("heading", { name: /^Saved/ })).toBeTruthy();
   });
 
-  test("shows each saved automation's steps and opens it on click", () => {
+  test("opens a saved automation on click", () => {
     const props = renderSelection({ savedAutomations: [saved] });
-    const row = screen.getByRole("button", { name: /Invoice cleanup/ });
-    expect(row.textContent).toContain("rotate");
-    expect(row.textContent).toContain("compress");
+    const row = screen.getByRole("button", { name: "Invoice cleanup" });
     fireEvent.click(row);
     expect(props.onOpenSaved).toHaveBeenCalledWith(saved);
   });

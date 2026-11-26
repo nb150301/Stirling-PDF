@@ -130,6 +130,9 @@ export default function ToolList({
         meta={meta}
         expanded={expanded}
         needsSettings={!ready}
+        onHeadClick={
+          SettingsComponent ? () => onToggleSettings(step.id) : undefined
+        }
         actions={
           <>
             {steps.length > 1 && (
@@ -253,9 +256,6 @@ export default function ToolList({
       <span className={classes.fieldLabel}>
         {t("automate.steps.label", "Steps")}
       </span>
-      <p className={classes.hint}>
-        {t("automate.steps.hint", "Steps run in order, top to bottom.")}
-      </p>
       <div className={classes.stepList} style={{ marginTop: "0.375rem" }}>
         {steps.map((step, index) => (
           <Fragment key={step.id}>

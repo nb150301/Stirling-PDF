@@ -11,39 +11,16 @@ vi.mock("react-i18next", () => ({
 }));
 
 describe("AutomationEntry", () => {
-  test("shows the step chain inline, in order, without hovering", () => {
+  test("shows only the name, with no second line", () => {
     render(
       <MantineProvider>
-        <AutomationEntry
-          title="Clean up"
-          operations={["sanitize", "flatten", "compress"]}
-          onClick={() => {}}
-        />
+        <AutomationEntry title="Clean up" onClick={() => {}} />
       </MantineProvider>,
     );
 
-    const steps = screen.getAllByTestId("automation-chain-step");
-    expect(steps.map((step) => step.textContent)).toEqual([
-      "sanitize",
-      "→flatten",
-      "→compress",
-    ]);
-  });
-
-  test("shows the subtitle in place of the chain", () => {
-    render(
-      <MantineProvider>
-        <AutomationEntry
-          title="OCR → Compress → Add Password"
-          subtitle="You ran this 38 times"
-          operations={["ocr", "compress", "addPassword"]}
-          onClick={() => {}}
-        />
-      </MantineProvider>,
+    expect(screen.getByRole("button", { name: "Clean up" }).textContent).toBe(
+      "Clean up",
     );
-
-    expect(screen.getByText("You ran this 38 times")).toBeTruthy();
-    expect(screen.queryByTestId("automation-chain-step")).toBeNull();
   });
 
   test("labels the actions menu with the automation's name", () => {
@@ -51,7 +28,6 @@ describe("AutomationEntry", () => {
       <MantineProvider>
         <AutomationEntry
           title="Invoice cleanup"
-          operations={["rotate"]}
           onClick={() => {}}
           actions={[
             { key: "edit", label: "Edit", icon: "pencil", onClick: () => {} },

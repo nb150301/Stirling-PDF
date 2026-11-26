@@ -191,23 +191,22 @@ export default function AutomationCreation({
         }
       />
 
-      <TextInput
-        label={t("automate.creation.name.label", "Name")}
-        placeholder={t("automate.creation.name.placeholder", "My automation")}
-        value={form.automationName}
-        withAsterisk
-        onChange={(e) => form.setAutomationName(e.currentTarget.value)}
-        size="sm"
-        leftSection={
-          <IconSelector
-            value={form.automationIcon || "SettingsIcon"}
-            onChange={form.setAutomationIcon}
-            size="sm"
-          />
-        }
-        leftSectionPointerEvents="all"
-        leftSectionWidth="3rem"
-      />
+      <div className={classes.nameRow}>
+        <IconSelector
+          value={form.automationIcon || "SettingsIcon"}
+          onChange={form.setAutomationIcon}
+          size="md"
+        />
+        <TextInput
+          label={t("automate.creation.name.label", "Name")}
+          placeholder={t("automate.creation.name.placeholder", "My automation")}
+          value={form.automationName}
+          withAsterisk
+          onChange={(e) => form.setAutomationName(e.currentTarget.value)}
+          size="sm"
+          style={{ flex: 1 }}
+        />
+      </div>
 
       <Textarea
         label={t(

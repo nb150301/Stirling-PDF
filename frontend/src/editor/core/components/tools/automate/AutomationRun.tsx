@@ -20,11 +20,7 @@ import AutomationActionsMenu, {
 import AutomationStepCard, {
   StepConnector,
 } from "@editor/components/tools/automate/AutomationStepCard";
-import {
-  defaultParametersFor,
-  summariseStepParameters,
-  toolDisplayName,
-} from "@editor/components/tools/automate/stepSummary";
+import { toolDisplayName } from "@editor/components/tools/automate/stepSummary";
 import classes from "@editor/components/tools/automate/Automate.module.css";
 
 interface AutomationRunProps {
@@ -34,8 +30,6 @@ interface AutomationRunProps {
   actions: AutomationAction[];
   /** The visible edit entry point: Edit for a saved automation, Customize for a suggestion. */
   editAction: { label: string; icon: IconName; onClick: () => void };
-  /** Saves an automation that is not in the library yet; omitted once it is. */
-  onSave?: () => Promise<void>;
   /** Offered after a successful run; omitted where the Processor cannot take this automation. */
   onRunOnFolder?: () => void;
   onBack: () => void;
@@ -70,7 +64,6 @@ export default function AutomationRun({
   automateOperation,
   actions,
   editAction,
-  onSave,
   onRunOnFolder,
   onBack,
   onDone,
@@ -83,7 +76,6 @@ export default function AutomationRun({
   const { regularTools: toolRegistry } = useToolRegistry();
   const cleanup = useResourceCleanup();
   const { openFilesModal } = useFilesModalContext();
-  const [savedToLibrary, setSavedToLibrary] = useState(false);
 
   const [executionSteps, setExecutionSteps] = useState<ExecutionStep[]>(() =>
     initialSteps(automation),
@@ -165,12 +157,6 @@ export default function AutomationRun({
         })
       : t("automate.sequence.run", "Run automation");
 
-  const saveToLibrary = async () => {
-    if (!onSave) return;
-    await onSave();
-    setSavedToLibrary(true);
-  };
-
   return (
     <>
       <AutomatePanelHeader
@@ -216,11 +202,6 @@ export default function AutomationRun({
       >
         {automation.operations.map((op, index) => {
           const step = executionSteps[index];
-          const summary = summariseStepParameters(
-            t,
-            op.parameters,
-            defaultParametersFor(toolRegistry, op.operation),
-          );
           return (
             <Fragment key={`${op.operation}-${index}`}>
               {index > 0 && <StepConnector />}
@@ -228,10 +209,6 @@ export default function AutomationRun({
                 index={index}
                 status={step?.status}
                 title={toolDisplayName(t, toolRegistry, op.operation)}
-                meta={
-                  summary ??
-                  t("automate.steps.defaultSettings", "Default settings")
-                }
               >
                 {step?.error && (
                   <div className={classes.stepError} role="alert">
@@ -280,19 +257,9 @@ export default function AutomationRun({
                 size={16}
                 className={classes.summaryIcon}
               />
-              <span style={{ flex: 1 }}>
-                {t("automate.run.allDone", "All {{count}} steps done", {
-                  count: stepCount,
-                })}
-              </span>
-              <Button
-                variant="tertiary"
-                accent="neutral"
-                size="sm"
-                onClick={onDone}
-              >
-                {t("automate.run.done", "Done")}
-              </Button>
+              {t("automate.run.allDone", "All {{count}} steps done", {
+                count: stepCount,
+              })}
             </div>
             <div className={classes.summaryActions}>
               <Button
@@ -305,23 +272,14 @@ export default function AutomationRun({
               >
                 {t("automate.run.runAgain", "Run again")}
               </Button>
-              {onSave &&
-                (savedToLibrary ? (
-                  <span className={classes.savedNote}>
-                    <Icon name="check" size={14} />
-                    {t("automate.run.saved", "Saved to your automations")}
-                  </span>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    accent="neutral"
-                    size="sm"
-                    leftSection={<Icon name="bookmark-plus" size={14} />}
-                    onClick={saveToLibrary}
-                  >
-                    {t("automate.run.save", "Save")}
-                  </Button>
-                ))}
+              <Button
+                variant="secondary"
+                accent="neutral"
+                size="sm"
+                onClick={onDone}
+              >
+                {t("automate.run.done", "Done")}
+              </Button>
             </div>
             {onRunOnFolder && (
               <button

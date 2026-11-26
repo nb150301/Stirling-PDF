@@ -226,20 +226,6 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
                       openBuilder(AutomationMode.SUGGESTED, automation),
                   }
             }
-            onSave={
-              isSaved
-                ? undefined
-                : async () => {
-                    try {
-                      await copyFromSuggested(automation);
-                    } catch (error) {
-                      console.error("Failed to save automation:", error);
-                      onError?.(
-                        `Failed to save automation: ${automation.name}`,
-                      );
-                    }
-                  }
-            }
             onRunOnFolder={pipelineOpener(automation) ?? undefined}
             onBack={() => go(LIBRARY)}
             onDone={() => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import AutomationRun from "@editor/components/tools/automate/AutomationRun";
 import type { AutomationConfig } from "@editor/types/automation";
@@ -85,7 +85,6 @@ function renderRun(
     onEditStep: vi.fn(),
     onFileClick: vi.fn(),
     onUndo: vi.fn(),
-    onSave: vi.fn(async () => {}),
     editAction: {
       label: "Customize",
       icon: "pencil" as const,
@@ -115,8 +114,6 @@ describe("AutomationRun", () => {
   test("asks for a PDF before it can run, and never prints a password", () => {
     renderRun(operation());
 
-    expect(screen.getByText("Angle 90")).toBeTruthy();
-    expect(screen.getByText("Password set")).toBeTruthy();
     expect(screen.queryByText(/hunter2/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -155,28 +152,16 @@ describe("AutomationRun", () => {
     expect(executeOperation).toHaveBeenCalledTimes(2);
   });
 
-  test("after a run, offers Run again and saving an unsaved automation once", async () => {
+  test("after a run, offers Run again and Done, and no Save", () => {
     files.selected = [new File(["a"], "a.pdf")];
     const handlers = renderRun(
       operation({ files: [new File(["out"], "out.pdf")] }),
     );
 
     expect(screen.getByRole("button", { name: "Run again" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(screen.getByText("Saved to your automations")).toBeTruthy(),
-    );
-    expect(handlers.onSave).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-  });
-
-  test("a saved automation has no Save action", () => {
-    files.selected = [new File(["a"], "a.pdf")];
-    renderRun(operation({ files: [new File(["out"], "out.pdf")] }), {
-      onSave: undefined,
-    });
-
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(handlers.onDone).toHaveBeenCalledTimes(1);
   });
 
   test("after a run, offers running it on every new file only where the Processor can take it", () => {
