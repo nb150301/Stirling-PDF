@@ -78,9 +78,11 @@ describe("AutomationSelection", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  test("says what to do when nothing is saved", () => {
+  test("leaves out the Saved section when nothing is saved", () => {
     renderSelection();
-    expect(screen.getByText(/Nothing saved yet/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^Saved/ })).toBeNull();
+    renderSelection({ savedAutomations: [saved] });
+    expect(screen.getByRole("heading", { name: /^Saved/ })).toBeTruthy();
   });
 
   test("shows each saved automation's steps and opens it on click", () => {

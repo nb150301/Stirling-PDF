@@ -150,7 +150,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
     ...runOnFolderAction(automation),
     {
       key: "copy",
-      label: t("automate.copyToSaved", "Copy to Saved"),
+      label: t("automate.duplicate", "Duplicate"),
       icon: "copy",
       onClick: async () => {
         try {

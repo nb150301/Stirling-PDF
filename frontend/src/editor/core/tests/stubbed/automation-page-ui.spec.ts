@@ -183,7 +183,7 @@ test.describe("11. Automation Page", () => {
       await ensureOnSelection(page);
 
       await openEntryMenu(page, /Secure PDF Ingestion/i);
-      await page.getByRole("menuitem", { name: /Copy to Saved/i }).click();
+      await page.getByRole("menuitem", { name: /^Duplicate$/i }).click();
 
       // The suggested entry stays in the list and a duplicate appears under
       // Saved, so the count of matching texts goes from 1 to 2.

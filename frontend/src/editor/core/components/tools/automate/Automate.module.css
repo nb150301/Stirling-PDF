@@ -112,16 +112,6 @@
   color: var(--c-text-subtle);
 }
 
-.emptyHint {
-  margin: 0;
-  padding: 0.625rem 0.75rem;
-  border: 1px dashed var(--c-border);
-  border-radius: var(--mantine-radius-md);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--c-text-muted);
-}
-
 .row {
   position: relative;
 }

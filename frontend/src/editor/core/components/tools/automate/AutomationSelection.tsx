@@ -159,24 +159,15 @@ export default function AutomationSelection({
         }
       />
 
-      <section className={classes.section}>
-        <h3 className={classes.sectionLabel}>
-          {t("automate.selection.saved.title", "Saved")}
-          {savedAutomations.length > 0 && (
+      {savedAutomations.length > 0 && (
+        <section className={classes.section}>
+          <h3 className={classes.sectionLabel}>
+            {t("automate.selection.saved.title", "Saved")}
             <span className={classes.sectionCount}>
               {savedAutomations.length}
             </span>
-          )}
-        </h3>
-        {savedAutomations.length === 0 ? (
-          <p className={classes.emptyHint}>
-            {t(
-              "automate.library.savedEmpty",
-              "Nothing saved yet. Start from a suggestion below, or select New to build your own.",
-            )}
-          </p>
-        ) : (
-          savedAutomations.map((automation) => (
+          </h3>
+          {savedAutomations.map((automation) => (
             <AutomationEntry
               key={automation.id}
               title={automation.name}
@@ -191,9 +182,9 @@ export default function AutomationSelection({
               actions={savedActions(automation)}
               toolRegistry={toolRegistry}
             />
-          ))
-        )}
-      </section>
+          ))}
+        </section>
+      )}
 
       {activityChains.length > 0 && (
         <section className={classes.section}>
