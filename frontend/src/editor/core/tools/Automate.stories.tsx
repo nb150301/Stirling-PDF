@@ -31,7 +31,6 @@ type Story = StoryObj<typeof meta>;
  */
 const RUNS_AN_AUTOMATION = ["not-in-desktop"];
 
-const CREATE_NEW = "Create New Automation";
 const SUGGESTED = "Secure PDF Ingestion";
 const SAVED = {
   name: "Clean up scans",
@@ -39,13 +38,14 @@ const SAVED = {
   tools: ["Repair", "Remove Annotations"],
 };
 const REPAIR_ENDPOINT = "/api/v1/misc/repair";
+const RUN_BUTTON = /^Run (automation|on \d+ files?)$/;
 
 async function openCreation(context: PlayContext) {
   const panel = await panelOf(context);
   await userEvent.click(
-    await panel.findByRole("button", { name: CREATE_NEW }, STAGE_TIMEOUT),
+    await panel.findByRole("button", { name: "New" }, STAGE_TIMEOUT),
   );
-  await panel.findByRole("textbox", { name: /Automation Name/ }, STAGE_TIMEOUT);
+  await panel.findByRole("textbox", { name: /^Name/ }, STAGE_TIMEOUT);
   return panel;
 }
 
@@ -67,13 +67,20 @@ async function pickMenuItem(menu: HTMLElement, name: string) {
   await waitFor(() => expect(menu).not.toBeInTheDocument(), STAGE_TIMEOUT);
 }
 
-async function searchTools(panel: PanelQueries, query: string, slot = 0) {
-  const input = panel.getAllByPlaceholderText("Select a tool...")[slot];
+async function searchTools(panel: PanelQueries, query: string) {
+  const input = await panel.findByPlaceholderText(
+    "Search tools…",
+    undefined,
+    STAGE_TIMEOUT,
+  );
   await userEvent.click(input);
   if (query) await userEvent.type(input, query);
 }
 
+/** Picks a tool for the open step picker, adding a step first when none is open. */
 async function chooseTool(panel: PanelQueries, toolName: string) {
+  if (!panel.queryByPlaceholderText("Search tools…"))
+    await userEvent.click(panel.getByRole("button", { name: "Add step" }));
   await searchTools(panel, toolName);
   await userEvent.click(
     await panel.findByRole(
@@ -82,36 +89,58 @@ async function chooseTool(panel: PanelQueries, toolName: string) {
       STAGE_TIMEOUT,
     ),
   );
+  await waitFor(
+    () => expect(panel.queryByPlaceholderText("Search tools…")).toBeNull(),
+    STAGE_TIMEOUT,
+  );
+}
+
+async function closeOpenSettings(panel: PanelQueries) {
+  const done = panel.queryByRole("button", { name: "Done" });
+  if (done) await userEvent.click(done);
 }
 
 async function fillAutomation(context: PlayContext) {
   const panel = await openCreation(context);
   await userEvent.type(
-    panel.getByRole("textbox", { name: /Automation Name/ }),
+    panel.getByRole("textbox", { name: /^Name/ }),
     SAVED.name,
   );
   await userEvent.type(
     panel.getByRole("textbox", { name: /^Description/ }),
     SAVED.description,
   );
-  for (const tool of SAVED.tools) await chooseTool(panel, tool);
-  const save = panel.getByRole("button", { name: "Save Automation" });
+  for (const tool of SAVED.tools) {
+    await chooseTool(panel, tool);
+    await closeOpenSettings(panel);
+  }
+  const save = panel.getByRole("button", { name: "Save" });
   await waitFor(() => expect(save).toBeEnabled(), STAGE_TIMEOUT);
   return panel;
 }
 
+/** Saves the filled automation, which opens its workspace. */
 async function saveAutomation(context: PlayContext) {
   const panel = await fillAutomation(context);
-  await userEvent.click(panel.getByRole("button", { name: "Save Automation" }));
+  await userEvent.click(panel.getByRole("button", { name: "Save" }));
+  await panel.findByRole("button", { name: RUN_BUTTON }, STAGE_TIMEOUT);
+  return panel;
+}
+
+async function saveToLibrary(context: PlayContext) {
+  const panel = await saveAutomation(context);
+  await userEvent.click(
+    panel.getByRole("button", { name: "Back to automations" }),
+  );
   await panel.findByRole("button", { name: SAVED.name }, STAGE_TIMEOUT);
   return panel;
 }
 
 async function saveThenEdit(context: PlayContext) {
-  const panel = await saveAutomation(context);
+  const panel = await saveToLibrary(context);
   const menu = await openEntryMenu(context, SAVED.name);
   await pickMenuItem(menu, "Edit");
-  await panel.findByText("Edit Automation", { exact: true }, STAGE_TIMEOUT);
+  await panel.findByText("Edit automation", { exact: true }, STAGE_TIMEOUT);
   return panel;
 }
 
@@ -120,14 +149,13 @@ async function openRun(context: PlayContext, entry: string) {
   await userEvent.click(
     await panel.findByRole("button", { name: entry }, STAGE_TIMEOUT),
   );
-  await panel.findByRole("button", { name: "Run Automation" }, STAGE_TIMEOUT);
+  await panel.findByRole("button", { name: RUN_BUTTON }, STAGE_TIMEOUT);
   return panel;
 }
 
 async function runSavedAutomation(context: PlayContext) {
-  await saveAutomation(context);
-  const panel = await openRun(context, SAVED.name);
-  const run = panel.getByRole("button", { name: "Run Automation" });
+  const panel = await saveAutomation(context);
+  const run = panel.getByRole("button", { name: RUN_BUTTON });
   await waitFor(() => expect(run).toBeEnabled(), STAGE_TIMEOUT);
   await userEvent.click(run);
   return panel;
@@ -135,30 +163,17 @@ async function runSavedAutomation(context: PlayContext) {
 
 async function runAutomationToResults(context: PlayContext) {
   const panel = await runSavedAutomation(context);
-  await panel.findByRole("button", { name: "Undo" }, STAGE_TIMEOUT);
+  await panel.findByRole("button", { name: "Run again" }, STAGE_TIMEOUT);
 }
 
 export const Panel: Story = {};
 
-export const SuggestedAutomationTooltip: Story = {
-  play: openTooltip({ text: SUGGESTED }),
-};
-
-export const CreateNewMenu: Story = {
-  // The open menu holds a focusable div that is not a menuitem.
-  parameters: knownA11yIssues("aria-required-children"),
-  play: async (context) => {
-    const menu = await openEntryMenu(context, CREATE_NEW);
-    await expect(
-      within(menu).getByRole("menuitem", { name: "Import" }),
-    ).toBeVisible();
-  },
-};
-
 export const ImportAutomation: Story = {
   play: async (context) => {
-    const menu = await openEntryMenu(context, CREATE_NEW);
-    await pickMenuItem(menu, "Import");
+    const panel = await panelOf(context);
+    await userEvent.click(
+      await panel.findByRole("button", { name: "Import" }, STAGE_TIMEOUT),
+    );
     await bodyOf(context).findByRole(
       "dialog",
       { name: "Import automation" },
@@ -171,18 +186,18 @@ export const SuggestedAutomationMenu: Story = {
   // The open menu holds a focusable div that is not a menuitem.
   parameters: knownA11yIssues("aria-required-children"),
   play: async (context) => {
-    const menu = await openEntryMenu(context, SUGGESTED);
-    await expect(
-      within(menu).getByRole("menuitem", { name: "Copy to Saved" }),
-    ).toBeVisible();
+    const menu = within(await openEntryMenu(context, SUGGESTED));
+    for (const item of ["Customize", "Duplicate"])
+      await expect(menu.getByRole("menuitem", { name: item })).toBeVisible();
   },
 };
 
-export const CopiedToSaved: Story = {
+export const DuplicatedSuggestion: Story = {
   play: async (context) => {
     const menu = await openEntryMenu(context, SUGGESTED);
-    await pickMenuItem(menu, "Copy to Saved");
+    await pickMenuItem(menu, "Duplicate");
     const panel = await panelOf(context);
+    await panel.findByRole("heading", { name: /^Saved/ }, STAGE_TIMEOUT);
     await waitFor(
       () =>
         expect(panel.getAllByRole("button", { name: SUGGESTED })).toHaveLength(
@@ -196,39 +211,17 @@ export const CopiedToSaved: Story = {
 export const CreateAutomation: Story = {
   play: async (context) => {
     const panel = await openCreation(context);
-    await expect(panel.getByText("Selected Tools (2)")).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: "Save Automation" }),
-    ).toBeDisabled();
-    await expect(
-      panel.getByRole("button", { name: "Export for Folder Scanning" }),
-    ).toBeDisabled();
+    await expect(panel.getByText("New automation")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Save" })).toBeDisabled();
   },
 };
-
-async function openIconPicker(context: PlayContext) {
-  const panel = await openCreation(context);
-  await userEvent.click(panel.getByRole("button", { name: "Icon" }));
-  return bodyOf(context).findByRole("dialog", {}, STAGE_TIMEOUT);
-}
 
 export const IconPicker: Story = {
   play: async (context) => {
-    await openIconPicker(context);
+    const panel = await openCreation(context);
+    await userEvent.click(panel.getByRole("button", { name: "Choose icon" }));
+    await bodyOf(context).findByRole("dialog", {}, STAGE_TIMEOUT);
   },
-};
-
-export const IconOptionTooltip: Story = {
-  play: openTooltip({
-    element: async (context) => {
-      const picker = await openIconPicker(context);
-      // The icon options are plain divs with no role or name.
-      const option = picker.querySelector(".mantine-SimpleGrid-root > *");
-      if (!(option instanceof HTMLElement))
-        throw new Error("The icon picker shows no options");
-      return option;
-    },
-  }),
 };
 
 export const ToolPicker: Story = {
@@ -247,44 +240,43 @@ export const ToolSearchNoResults: Story = {
   },
 };
 
-export const ToolNotConfigured: Story = {
+export const StepSettings: Story = {
   play: async (context) => {
     const panel = await openCreation(context);
     await chooseTool(panel, "Compress");
-    await panel.findByText("! Not Configured", undefined, STAGE_TIMEOUT);
-    await expect(
-      panel.getByRole("button", { name: "Configure tool" }),
-    ).toBeVisible();
+    await userEvent.click(panel.getByRole("button", { name: "Step settings" }));
+    await panel.findByRole("button", { name: "Done" }, STAGE_TIMEOUT);
   },
 };
 
-export const ConfigureTool: Story = {
+export const StepSettingsFromRow: Story = {
   play: async (context) => {
     const panel = await openCreation(context);
     await chooseTool(panel, "Compress");
-    await userEvent.click(
-      await panel.findByRole(
-        "button",
-        { name: "Configure tool" },
-        STAGE_TIMEOUT,
-      ),
+    await closeOpenSettings(panel);
+    const settings = panel.getByRole("button", { name: "Step settings" });
+    await waitFor(
+      () => expect(settings).toHaveAttribute("aria-expanded", "false"),
+      STAGE_TIMEOUT,
     );
-    await bodyOf(context).findByRole(
-      "dialog",
-      { name: /Configure Compress/ },
+    await userEvent.click(panel.getByText("Compress", { exact: true }));
+    await waitFor(
+      () => expect(settings).toHaveAttribute("aria-expanded", "true"),
       STAGE_TIMEOUT,
     );
   },
 };
 
-export const ThirdToolAdded: Story = {
+export const StepMenu: Story = {
+  // The open menu holds a focusable div that is not a menuitem.
+  parameters: knownA11yIssues("aria-required-children"),
   play: async (context) => {
     const panel = await openCreation(context);
-    await userEvent.click(panel.getByRole("button", { name: "Add Tool" }));
-    await panel.findByText("Selected Tools (3)", undefined, STAGE_TIMEOUT);
-    await expect(
-      panel.getByRole("button", { name: "Remove tool" }),
-    ).toBeVisible();
+    await chooseTool(panel, "Compress");
+    await closeOpenSettings(panel);
+    const menu = within(await openMenu(context, "More for step 1"));
+    for (const item of ["Change tool", "Remove step"])
+      await expect(menu.getByRole("menuitem", { name: item })).toBeVisible();
   },
 };
 
@@ -297,19 +289,15 @@ export const ReadyToSave: Story = {
 
 export const SavedAutomation: Story = {
   play: async (context) => {
-    await saveAutomation(context);
+    await saveToLibrary(context);
   },
-};
-
-export const SavedAutomationTooltip: Story = {
-  play: openTooltip({ text: SAVED.name }, { after: saveAutomation }),
 };
 
 export const SavedAutomationMenu: Story = {
   // The open menu holds a focusable div that is not a menuitem.
   parameters: knownA11yIssues("aria-required-children"),
   play: async (context) => {
-    await saveAutomation(context);
+    await saveToLibrary(context);
     const menu = within(await openEntryMenu(context, SAVED.name));
     for (const item of [
       "Edit",
@@ -321,16 +309,29 @@ export const SavedAutomationMenu: Story = {
   },
 };
 
+export const DeleteConfirmation: Story = {
+  play: async (context) => {
+    await saveToLibrary(context);
+    const menu = await openEntryMenu(context, SAVED.name);
+    await pickMenuItem(menu, "Delete");
+    await bodyOf(context).findByRole(
+      "dialog",
+      { name: "Delete automation?" },
+      STAGE_TIMEOUT,
+    );
+  },
+};
+
 export const EditAutomation: Story = {
   play: async (context) => {
     const panel = await saveThenEdit(context);
-    await expect(
-      panel.getByRole("textbox", { name: /Automation Name/ }),
-    ).toHaveValue(SAVED.name);
+    await expect(panel.getByRole("textbox", { name: /^Name/ })).toHaveValue(
+      SAVED.name,
+    );
     await expect(
       panel.getByRole("textbox", { name: /^Description/ }),
     ).toHaveValue(SAVED.description);
-    await expect(panel.queryByText("! Not Configured")).toBeNull();
+    await expect(panel.queryByText("Needs settings")).toBeNull();
   },
 };
 
@@ -344,30 +345,35 @@ export const RunWithoutFiles: Story = {
   args: { files: [] },
   play: async (context) => {
     const panel = await openRun(context, SUGGESTED);
+    await expect(panel.getByText("Add a PDF to run this")).toBeVisible();
     await expect(
-      panel.getByRole("button", { name: "Run Automation" }),
+      panel.getByRole("button", { name: RUN_BUTTON }),
     ).toBeDisabled();
   },
 };
 
+export const DescriptionTooltip: Story = {
+  play: openTooltip(
+    { info: "About this automation" },
+    {
+      after: saveAutomation,
+    },
+  ),
+};
+
 export const RunInProgress: Story = {
   tags: RUNS_AN_AUTOMATION,
-  // AutomationRun's Progress bar has no accessible name.
-  parameters: {
-    ...knownA11yIssues("aria-progressbar-name"),
-    ...toolPanelServer(
-      http.post(`*${REPAIR_ENDPOINT}`, async () => {
-        await delay("infinite");
-        return new HttpResponse(null);
-      }),
-    ),
-  },
+  parameters: toolPanelServer(
+    http.post(`*${REPAIR_ENDPOINT}`, async () => {
+      await delay("infinite");
+      return new HttpResponse(null);
+    }),
+  ),
   play: async (context) => {
     const panel = await runSavedAutomation(context);
-    await panel.findByText("Progress: 1/2", undefined, STAGE_TIMEOUT);
     await panel.findByRole(
       "button",
-      { name: "Running Automation..." },
+      { name: /^Running step 1 of 2/ },
       STAGE_TIMEOUT,
     );
   },
@@ -382,7 +388,10 @@ export const StepFailed: Story = {
   ),
   play: async (context) => {
     const panel = await runSavedAutomation(context);
-    await panel.findByText("✕", undefined, STAGE_TIMEOUT);
+    await panel.findByRole("button", { name: "Retry" }, STAGE_TIMEOUT);
+    await expect(
+      panel.getByRole("button", { name: "Edit step" }),
+    ).toBeVisible();
   },
 };
 
