@@ -271,6 +271,19 @@ describe("AutomationRun", () => {
     expect(screen.getByRole("button", { name: /^Run on/ })).toBeTruthy();
   });
 
+  test("reports the run as in flight the moment Run is pressed", () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    const onRunningChange = vi.fn();
+    const executeOperation = vi.fn(() => {
+      expect(onRunningChange).toHaveBeenLastCalledWith(true);
+      return new Promise<void>(() => {});
+    });
+    renderRun(operation({ executeOperation }), { onRunningChange });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
+    expect(executeOperation).toHaveBeenCalled();
+  });
+
   test("names how many files it will run on", () => {
     files.selected = [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")];
     renderRun(operation());

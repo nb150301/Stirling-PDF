@@ -190,6 +190,9 @@ export default function AutomationRun({
     // them back as results.
     automateOperation.resetResults();
     setIsStarting(true);
+    // Synchronously, not only from the effect, so a Duplicate settling in the
+    // same tick already sees the run.
+    onRunningChange?.(true);
     try {
       await automateOperation.executeOperation(
         {
