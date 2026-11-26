@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Text,
@@ -50,6 +50,7 @@ export default function AutomationCreation({
 
   const form = useAutomationForm({ mode, existingAutomation, toolRegistry });
   const { steps, saveBlocker } = form;
+  const saveBlockerId = useId();
 
   const [expandedStepId, setExpandedStepId] = useState<string | null>(
     focusStepIndex !== undefined ? (steps[focusStepIndex]?.id ?? null) : null,
@@ -249,7 +250,11 @@ export default function AutomationCreation({
           </Text>
         ) : (
           saveBlocker && (
-            <p className={classes.hint} data-testid="automation-save-blocker">
+            <p
+              id={saveBlockerId}
+              className={classes.hint}
+              data-testid="automation-save-blocker"
+            >
               {saveBlocker.kind === "stepNeedsSettings" ? (
                 <button
                   type="button"
@@ -275,6 +280,7 @@ export default function AutomationCreation({
           <Button
             onClick={saveAutomation}
             disabled={saveBlocker !== null}
+            aria-describedby={saveBlocker ? saveBlockerId : undefined}
             loading={saving}
           >
             {t("automate.creation.save", "Save")}
