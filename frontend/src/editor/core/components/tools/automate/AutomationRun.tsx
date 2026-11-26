@@ -153,6 +153,18 @@ export default function AutomationRun({
   // Each step's start and finish, for the polite live region below; a step's
   // failure is announced by its own alert instead.
   const [announcement, setAnnouncement] = useState("");
+  // A step's finish and the next step's start arrive back to back and can land
+  // in one render; the second then joins the first instead of replacing it
+  // before it is announced.
+  const announcedThisRender = useRef(false);
+  useEffect(() => {
+    announcedThisRender.current = false;
+  }, [announcement]);
+  const announce = (text: string) => {
+    const join = announcedThisRender.current;
+    announcedThisRender.current = true;
+    setAnnouncement((previous) => (join ? `${previous} ${text}` : text));
+  };
   const announcementValues = (stepIndex: number) => ({
     current: stepIndex + 1,
     total: automation.operations.length,
@@ -167,6 +179,10 @@ export default function AutomationRun({
     if (!hasFiles) return;
     setExecutionSteps(initialSteps(automation));
     automateOperation.clearError();
+    // A failed run can leave files with no Undo record; drop them now, so a
+    // start that fails before the operation resets its own state cannot bring
+    // them back as results.
+    automateOperation.resetResults();
     setIsStarting(true);
     try {
       await automateOperation.executeOperation(
@@ -174,7 +190,7 @@ export default function AutomationRun({
           automationConfig: automation,
           onStepStart: (stepIndex) => {
             setStepStatus(stepIndex, EXECUTION_STATUS.RUNNING);
-            setAnnouncement(
+            announce(
               t(
                 "automate.run.progressStep",
                 "Running step {{current}} of {{total}}: {{tool}}",
@@ -184,7 +200,7 @@ export default function AutomationRun({
           },
           onStepComplete: (stepIndex) => {
             setStepStatus(stepIndex, EXECUTION_STATUS.COMPLETED);
-            setAnnouncement(
+            announce(
               t(
                 "automate.run.stepDone",
                 "Step {{current}} of {{total}} done: {{tool}}",

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
+import { expectConsole } from "@editor/tests/failOnConsole";
 import AutomationRun from "@editor/components/tools/automate/AutomationRun";
 import type { AutomationConfig } from "@editor/types/automation";
 import type { useAutomateOperation } from "@editor/hooks/tools/automate/useAutomateOperation";
@@ -202,7 +203,7 @@ describe("AutomationRun", () => {
     expect(screen.queryByRole("button", { name: "Edit step" })).toBeNull();
   });
 
-  test("announces each step as it starts and as it finishes", () => {
+  test("announces each step as it starts and as it finishes, without one replacing the other", () => {
     files.selected = [new File(["a"], "a.pdf")];
     const executeOperation = vi.fn(
       (config: {
@@ -211,13 +212,37 @@ describe("AutomationRun", () => {
       }) => {
         config.onStepStart(0);
         config.onStepComplete(0);
+        config.onStepStart(1);
         return new Promise<void>(() => {});
       },
     );
     renderRun(operation({ executeOperation } as never));
 
     fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
-    expect(screen.getByText(/^Step 1 of 2 done:/)).toBeTruthy();
+    // The finish and the next start land together and are both announced.
+    expect(
+      screen.getByText(/Step 1 of 2 done: .+ Running step 2 of 2: /),
+    ).toBeTruthy();
+  });
+
+  test("a retry that fails to start does not bring back a failed run's files", async () => {
+    expectConsole.error(/Automation execution failed/);
+    files.selected = [new File(["a"], "a.pdf")];
+    const resetResults = vi.fn();
+    renderRun(
+      operation({
+        files: [new File(["out"], "out.pdf")],
+        errorMessage: "Could not prepare the download",
+        resetResults,
+        executeOperation: vi.fn(async () => {
+          throw new Error("backend not ready");
+        }),
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
+    expect(resetResults).toHaveBeenCalled();
+    await screen.findByRole("button", { name: "Back to automations" });
   });
 
   test("names how many files it will run on", () => {
