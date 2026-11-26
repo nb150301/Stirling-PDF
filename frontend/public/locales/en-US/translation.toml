@@ -2342,6 +2342,7 @@ saveFailed = "Couldn't save this automation."
 name = "Name the automation to save it."
 noSteps = "Add a step to save."
 stepNeedsSettings = "Step {{n}} needs settings before you can save."
+stepNoTool = "Choose a tool for step {{n}}, or remove it."
 
 [automate.creation.description]
 label = "Description (optional)"
@@ -2441,6 +2442,11 @@ searchTools = "Search tools…"
 settingOff = "{{label}} off"
 settings = "Step settings"
 settingSet = "{{label}} set"
+
+[automate.steps.status]
+completed = "Done"
+error = "Failed"
+running = "Running"
 
 [automation.suggested]
 emailPreparation = "Email Preparation"

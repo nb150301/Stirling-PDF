@@ -45,7 +45,12 @@ export default function AutomatePanelHeader({
       )}
       <div className={classes.headerText}>
         <div className={classes.headerTitleRow}>
-          <h2 className={classes.headerTitle} style={{ margin: 0 }}>
+          <h2
+            className={classes.headerTitle}
+            style={{ margin: 0 }}
+            tabIndex={-1}
+            data-automate-heading
+          >
             {title}
           </h2>
           {info && (

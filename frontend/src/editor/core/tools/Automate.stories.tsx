@@ -280,6 +280,30 @@ export const StepMenu: Story = {
   },
 };
 
+export const StepNeedsSettings: Story = {
+  play: async (context) => {
+    const panel = await openCreation(context);
+    await chooseTool(panel, "Add Watermark");
+    await panel.findByText("Needs settings", undefined, STAGE_TIMEOUT);
+  },
+};
+
+export const DiscardChanges: Story = {
+  play: async (context) => {
+    const panel = await openCreation(context);
+    await userEvent.type(
+      panel.getByRole("textbox", { name: /^Name/ }),
+      "Draft",
+    );
+    await userEvent.click(panel.getByRole("button", { name: "Cancel" }));
+    await bodyOf(context).findByRole(
+      "dialog",
+      { name: "Discard changes?" },
+      STAGE_TIMEOUT,
+    );
+  },
+};
+
 export const ReadyToSave: Story = {
   play: async (context) => {
     const panel = await fillAutomation(context);

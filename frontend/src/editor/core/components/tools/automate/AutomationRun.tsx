@@ -197,7 +197,7 @@ export default function AutomationRun({
       />
 
       <div className={classes.stepsHeader}>
-        <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>
+        <h3 className={classes.sectionLabel} data-flush>
           {t("automate.steps.label", "Steps")}
         </h3>
         {!isExecuting && (
@@ -321,7 +321,7 @@ export default function AutomationRun({
             )}
           </div>
           <section className={classes.section}>
-            <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>
+            <h3 className={classes.sectionLabel} data-flush>
               {t("automate.run.results", "Results")}
             </h3>
             {createReviewToolStep(asContent, {
@@ -335,7 +335,7 @@ export default function AutomationRun({
       ) : (
         <>
           <section className={classes.section}>
-            <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>
+            <h3 className={classes.sectionLabel} data-flush>
               {t("files.title", "Files")}
             </h3>
             {hasFiles ? (

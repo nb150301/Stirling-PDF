@@ -132,6 +132,12 @@ export default function AutomationCreation({
         );
       case "noSteps":
         return t("automate.creation.blocker.noSteps", "Add a step to save.");
+      case "stepNoTool":
+        return t(
+          "automate.creation.blocker.stepNoTool",
+          "Choose a tool for step {{n}}, or remove it.",
+          { n: blocker.index + 1 },
+        );
       case "stepNeedsSettings":
         return t(
           "automate.creation.blocker.stepNeedsSettings",

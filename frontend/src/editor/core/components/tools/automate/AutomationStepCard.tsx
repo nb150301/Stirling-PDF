@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
-import { Loader } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import { Loader, VisuallyHidden } from "@mantine/core";
 import { Icon } from "@editor/ui/Icon";
 import type { ExecutionStep } from "@editor/types/automation";
 import classes from "@editor/components/tools/automate/Automate.module.css";
@@ -65,6 +66,16 @@ export default function AutomationStepCard({
   onHeadClick,
   children,
 }: AutomationStepCardProps) {
+  const { t } = useTranslation();
+  // The badge is decorative, so its status is spoken from here instead.
+  const statusText =
+    status === "running"
+      ? t("automate.steps.status.running", "Running")
+      : status === "completed"
+        ? t("automate.steps.status.completed", "Done")
+        : status === "error"
+          ? t("automate.steps.status.error", "Failed")
+          : null;
   return (
     <div
       className={classes.stepCard}
@@ -85,7 +96,10 @@ export default function AutomationStepCard({
       >
         <StepBadge index={index} status={status} />
         <div className={classes.stepText}>
-          <span className={classes.stepTitle}>{title}</span>
+          <span className={classes.stepTitle}>
+            {title}
+            {statusText && <VisuallyHidden>, {statusText}</VisuallyHidden>}
+          </span>
           {meta && <span className={classes.stepMeta}>{meta}</span>}
         </div>
         {actions && <div className={classes.stepActions}>{actions}</div>}

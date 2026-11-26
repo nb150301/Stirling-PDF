@@ -21,6 +21,7 @@ interface UseAutomationFormProps {
 export type SaveBlocker =
   | { kind: "name" }
   | { kind: "noSteps" }
+  | { kind: "stepNoTool"; index: number }
   | { kind: "stepNeedsSettings"; index: number };
 
 interface FormSnapshot {
@@ -111,6 +112,12 @@ export function useAutomationForm({
   );
   const [automationIcon, setAutomationIcon] = useState(initial.icon);
   const [steps, setSteps] = useState<AutomationTool[]>(initial.steps);
+  // Steps whose tool "Change tool" cleared. Unlike a fresh slot, which is dropped
+  // on save, these block saving until a tool is picked or the step is removed,
+  // so a configured step is never lost silently.
+  const [clearedStepIds, setClearedStepIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const addStep = useCallback((): string => {
     const step = emptyStep();
@@ -165,13 +172,18 @@ export function useAutomationForm({
     [],
   );
 
-  const clearStepTool = useCallback((index: number) => {
-    setSteps((prev) =>
-      prev.map((step, i) =>
-        i === index ? { ...step, operation: "", parameters: {} } : step,
-      ),
-    );
-  }, []);
+  const clearStepTool = useCallback(
+    (index: number) => {
+      const id = steps[index]?.id;
+      if (id) setClearedStepIds((prev) => new Set(prev).add(id));
+      setSteps((prev) =>
+        prev.map((step, i) =>
+          i === index ? { ...step, operation: "", parameters: {} } : step,
+        ),
+      );
+    },
+    [steps],
+  );
 
   const stepReady = useCallback(
     (step: AutomationTool) =>
@@ -184,12 +196,16 @@ export function useAutomationForm({
     if (!steps.some((step) => step.operation !== "")) {
       return { kind: "noSteps" };
     }
+    const clearedIndex = steps.findIndex(
+      (step) => step.operation === "" && clearedStepIds.has(step.id),
+    );
+    if (clearedIndex >= 0) return { kind: "stepNoTool", index: clearedIndex };
     const index = steps.findIndex(
       (step) => step.operation !== "" && !stepReady(step),
     );
     if (index >= 0) return { kind: "stepNeedsSettings", index };
     return null;
-  }, [automationName, steps, stepReady]);
+  }, [automationName, steps, stepReady, clearedStepIds]);
 
   const isDirty = useMemo(
     () =>

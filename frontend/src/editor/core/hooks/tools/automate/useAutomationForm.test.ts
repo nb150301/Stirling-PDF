@@ -59,6 +59,23 @@ describe("useAutomationForm", () => {
     ]);
   });
 
+  test("a step whose tool was cleared blocks saving until it is replaced", () => {
+    const { result } = create();
+    act(() => result.current.setAutomationName("Shrink"));
+    act(() => result.current.setStepTool(0, "compress"));
+    act(() => {
+      result.current.addStep();
+    });
+    act(() => result.current.setStepTool(1, "rotate"));
+    act(() => result.current.clearStepTool(0));
+    expect(result.current.saveBlocker).toEqual({
+      kind: "stepNoTool",
+      index: 0,
+    });
+    act(() => result.current.setStepTool(0, "compress"));
+    expect(result.current.saveBlocker).toBeNull();
+  });
+
   test("registry defaults count as configured", () => {
     const { result } = create();
     act(() => result.current.setAutomationName("Turn"));

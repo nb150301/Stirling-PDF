@@ -74,6 +74,22 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
     setView(next);
   };
 
+  // Library, workspace and builder replace one another in place, so the control
+  // that had focus is gone after a move; focus the new view's heading instead
+  // of letting it fall to <body>. Skipped on the first render, when the user
+  // has not moved yet.
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const hasMovedRef = useRef(false);
+  useEffect(() => {
+    if (!hasMovedRef.current) {
+      hasMovedRef.current = true;
+      return;
+    }
+    surfaceRef.current
+      ?.querySelector<HTMLElement>("[data-automate-heading]")
+      ?.focus({ preventScroll: true });
+  }, [view.step, view.automation?.id, builderSession]);
+
   const resetRef = useRef<() => void>(() => {});
   resetRef.current = () => {
     automateOperation.resetResults();
@@ -172,8 +188,8 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
 
   const confirmDelete = async () => {
     const automation = pendingDelete;
+    if (!deleteOpen || !automation) return;
     setDeleteOpen(false);
-    if (!automation) return;
     try {
       await deleteAutomation(automation.id);
       if (view.automation?.id === automation.id) go(LIBRARY);
@@ -293,7 +309,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   };
 
   return (
-    <div className={classes.surface}>
+    <div className={classes.surface} ref={surfaceRef}>
       {renderView()}
       <Modal
         opened={deleteOpen}

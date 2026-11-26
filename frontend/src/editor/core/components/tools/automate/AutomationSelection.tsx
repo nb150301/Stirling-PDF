@@ -25,9 +25,9 @@ interface AutomationSelectionProps {
   onCreateNew: () => void;
   onOpenSaved: (automation: AutomationConfig) => void;
   onOpenSuggested: (automation: AutomationConfig) => void;
-  /** Row-menu actions for a saved automation (edit, export, delete). */
+  /** Row-menu actions for a saved automation. */
   savedActions: (automation: AutomationConfig) => AutomationAction[];
-  /** Row-menu actions for a suggestion (customise, copy to saved). */
+  /** Row-menu actions for a suggestion. */
   suggestedActions: (automation: AutomationConfig) => AutomationAction[];
   onCreateFromActivity: (automation: AutomationConfig) => void;
   onImportAutomation: (
@@ -38,10 +38,8 @@ interface AutomationSelectionProps {
   toolRegistry: Partial<ToolRegistry>;
 }
 
-/** Suggested automations carry a component icon; the run and save paths store an icon key. */
-export function suggestedAsConfig(
-  automation: SuggestedAutomation,
-): AutomationConfig {
+/** Suggested automations carry an icon name; the run and save paths store an iconMap key. */
+function suggestedAsConfig(automation: SuggestedAutomation): AutomationConfig {
   return { ...automation, icon: iconKeyForSuggestedAutomation(automation.id) };
 }
 
