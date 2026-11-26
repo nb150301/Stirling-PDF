@@ -149,6 +149,21 @@ describe("AutomationRun", () => {
     expect(screen.getByRole("button", { name: /^Running step/ })).toBeTruthy();
   });
 
+  test("shows no results when the run ended in an error", () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    renderRun(
+      operation({
+        files: [new File(["out"], "out.pdf")],
+        errorMessage: "Could not prepare the download",
+      }),
+    );
+
+    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not prepare the download",
+    );
+  });
+
   test("names how many files it will run on", () => {
     files.selected = [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")];
     renderRun(operation());

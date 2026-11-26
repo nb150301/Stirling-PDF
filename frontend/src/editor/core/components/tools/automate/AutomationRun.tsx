@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader, Text } from "@mantine/core";
+import { Loader, Text, VisuallyHidden } from "@mantine/core";
 import { Button } from "@editor/ui/Button";
 import { Icon, type IconName } from "@editor/ui/Icon";
 import { useFilesModalContext } from "@editor/contexts/FilesModalContext";
@@ -83,9 +83,11 @@ export default function AutomationRun({
 
   const isExecuting = automateOperation.isLoading;
   // The operation publishes its files before it swaps them into the workspace and
-  // records Undo, so results count only once loading has ended.
+  // records Undo, so results count only once loading has ended without an error:
+  // a failure after that point (preparing the download) leaves files but no Undo.
   const hasResults =
     !isExecuting &&
+    !automateOperation.errorMessage &&
     (automateOperation.files.length > 0 ||
       automateOperation.downloadUrl !== null);
   const [isUndoing, setIsUndoing] = useState(false);
@@ -166,12 +168,14 @@ export default function AutomationRun({
   const failedStep = executionSteps.some(
     (step) => step.status === EXECUTION_STATUS.ERROR,
   );
-  // A failure before any step started (signature check, no server) has no
-  // step to sit on, so it is the one case shown under the list instead.
+  // A failure with no step to sit on (signature check, no server, preparing the
+  // download after the last step) is shown under the list instead.
   const runError =
     !isExecuting && !failedStep ? automateOperation.errorMessage : null;
 
   const stepCount = automation.operations.length;
+  const runningOperation =
+    runningIndex >= 0 ? automation.operations[runningIndex] : undefined;
 
   const runLabel = isExecuting
     ? t("automate.run.progress", "Running step {{current}} of {{total}}…", {
@@ -183,6 +187,17 @@ export default function AutomationRun({
           count: selectedFiles.length,
         })
       : t("automate.sequence.run", "Run automation");
+  const progressAnnouncement = runningOperation
+    ? t(
+        "automate.run.progressStep",
+        "Running step {{current}} of {{total}}: {{tool}}",
+        {
+          current: runningIndex + 1,
+          total: stepCount,
+          tool: toolDisplayName(t, toolRegistry, runningOperation.operation),
+        },
+      )
+    : "";
 
   return (
     <>
@@ -224,6 +239,10 @@ export default function AutomationRun({
           </Button>
         )}
       </div>
+
+      {/* Mounted before the run starts: a live region that appears with its
+          first message is often not announced. */}
+      <VisuallyHidden aria-live="polite">{progressAnnouncement}</VisuallyHidden>
 
       <div className={classes.stepList}>
         {automation.operations.map((op, index) => {
@@ -387,7 +406,6 @@ export default function AutomationRun({
               }
               onClick={executeAutomation}
               disabled={isExecuting || !hasFiles || Boolean(signInReason)}
-              aria-live="polite"
             >
               {runLabel}
             </Button>
