@@ -15,6 +15,7 @@ import { BaseToolProps } from "@editor/types/tool";
 import { useToolRegistry } from "@editor/contexts/ToolRegistryContext";
 import { useSavedAutomations } from "@editor/hooks/tools/automate/useSavedAutomations";
 import { useOpenAsPipeline } from "@editor/hooks/tools/automate/useOpenAsPipeline";
+import { useToolPanelSize } from "@editor/hooks/useToolPanelSize";
 import {
   AutomationConfig,
   AutomationStepData,
@@ -34,6 +35,7 @@ const LIBRARY: AutomationStepData = { step: AUTOMATION_STEPS.SELECTION };
  * results reviewed (RUN), and the builder as a focused mode (CREATION).
  */
 const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
+  useToolPanelSize("xl");
   const { t } = useTranslation();
   const { actions: navigationActions } = useNavigationActions();
   const { registerToolReset } = useToolWorkflow();
