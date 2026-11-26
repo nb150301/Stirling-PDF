@@ -81,7 +81,11 @@ export default function AutomationRun({
     initialSteps(automation),
   );
 
-  const isExecuting = automateOperation.isLoading;
+  // Held for the whole call: on desktop the operation waits for the backend
+  // before it sets isLoading, and leaving in that window would let this run's
+  // results land in another automation's workspace.
+  const [isStarting, setIsStarting] = useState(false);
+  const isExecuting = automateOperation.isLoading || isStarting;
   // The operation publishes its files before it swaps them into the workspace and
   // records Undo, so results count only once loading has ended without an error:
   // a failure after that point (preparing the download) leaves files but no Undo.
@@ -144,6 +148,7 @@ export default function AutomationRun({
     if (!hasFiles) return;
     setExecutionSteps(initialSteps(automation));
     automateOperation.clearError();
+    setIsStarting(true);
     try {
       await automateOperation.executeOperation(
         {
@@ -159,6 +164,8 @@ export default function AutomationRun({
       );
     } catch (error: unknown) {
       console.error("Automation execution failed:", error);
+    } finally {
+      setIsStarting(false);
     }
   };
 

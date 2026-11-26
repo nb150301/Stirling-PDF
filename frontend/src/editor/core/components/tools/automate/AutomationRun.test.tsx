@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import AutomationRun from "@editor/components/tools/automate/AutomationRun";
 import type { AutomationConfig } from "@editor/types/automation";
@@ -164,6 +164,28 @@ describe("AutomationRun", () => {
     );
   });
 
+  test("offers no way out while the run waits to start", async () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    let start: () => void = () => {};
+    const executeOperation = vi.fn(
+      () => new Promise<void>((resolve) => (start = resolve)),
+    );
+    renderRun(operation({ executeOperation }));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Back to automations" }),
+      ).toBeNull(),
+    );
+    start();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Back to automations" }),
+      ).toBeTruthy(),
+    );
+  });
+
   test("names how many files it will run on", () => {
     files.selected = [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")];
     renderRun(operation());
@@ -191,6 +213,7 @@ describe("AutomationRun", () => {
     expect(handlers.onEditStep).toHaveBeenCalledWith(1);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(executeOperation).toHaveBeenCalledTimes(2);
+    await screen.findByRole("button", { name: "Back to automations" });
   });
 
   test("after a run, offers Run again and Done, and no Save", () => {
