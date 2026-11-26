@@ -45,7 +45,7 @@ export default function IconSelector({
     >
       <Popover.Target>
         <ActionIcon
-          variant="tertiary"
+          variant="secondary"
           accent="neutral"
           size={size}
           aria-label={t("automate.creation.icon.choose", "Choose icon")}
@@ -53,7 +53,6 @@ export default function IconSelector({
           aria-haspopup="dialog"
           aria-expanded={isDropdownOpen}
           onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          style={{ color: "var(--c-text-muted)" }}
         >
           <Icon name={selectedIcon} size={iconSize} />
         </ActionIcon>

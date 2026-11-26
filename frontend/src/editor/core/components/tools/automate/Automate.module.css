@@ -220,6 +220,14 @@
   flex-direction: column;
 }
 
+/* A step scrolled into view stops this far above the bottom edge, so the
+   sticky footer never sits over its remove button with Cancel underneath. */
+.stepList > *,
+.stepPicker,
+.addStep {
+  scroll-margin-bottom: 7rem;
+}
+
 .stepConnector {
   width: 1px;
   height: 0.5rem;
@@ -239,6 +247,16 @@
 
 .stepCard[data-status="error"] {
   border-color: var(--c-danger);
+}
+
+.stepCard[data-needs-settings]:not([data-expanded]) {
+  border-color: var(--c-warning);
+}
+
+.stepCard[data-needs-settings] .stepIndex {
+  border-color: var(--c-warning);
+  background: var(--c-warning-subtle);
+  color: var(--c-warning);
 }
 
 .stepHead {
@@ -311,6 +329,24 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+/* The first step cannot move up nor the last down: fade the glyph rather than
+   paint a disabled grey block. */
+.stepMove:disabled,
+.stepMove[data-disabled] {
+  background: transparent;
+  opacity: 0.4;
+}
+
+/* Reordering is occasional, so the arrows wait until the pointer or keyboard
+   focus reaches the step and leave the summary its full width until then.
+   Removed, not transparent, so nothing invisible sits there to be clicked.
+   Touch screens cannot hover and always show them. */
+@media (hover: hover) {
+  .stepCard:not(:hover, :focus-within) .stepMove {
+    display: none;
+  }
 }
 
 .stepPicker {
@@ -429,8 +465,9 @@
   padding: 0.625rem var(--mantine-spacing-sm);
   border-top: 1px solid var(--c-border-subtle);
   background: var(--c-surface, var(--mantine-color-body));
-  box-shadow: 0 var(--mantine-spacing-sm) 0 0
-    var(--c-surface, var(--mantine-color-body));
+  box-shadow:
+    0 var(--mantine-spacing-sm) 0 0 var(--c-surface, var(--mantine-color-body)),
+    0 -0.5rem 0.75rem -0.625rem color-mix(in srgb, black 30%, transparent);
 }
 
 .footerButtons {

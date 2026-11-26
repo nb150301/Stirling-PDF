@@ -18,6 +18,10 @@ import {
 } from "@editor/components/tools/automate/stepSummary";
 import classes from "@editor/components/tools/automate/Automate.module.css";
 
+function scrollIntoViewOnMount(element: HTMLElement | null) {
+  element?.scrollIntoView?.({ block: "nearest" });
+}
+
 interface ToolListProps {
   steps: AutomationTool[];
   toolRegistry: Partial<ToolRegistry>;
@@ -75,7 +79,10 @@ export default function ToolList({
             </ActionIcon>
           }
         >
-          <div className={classes.stepPicker}>
+          <div
+            className={classes.stepPicker}
+            ref={step.id === pickerStepId ? scrollIntoViewOnMount : undefined}
+          >
             <ToolSelector
               onSelect={(operation) => onSelectTool(index, operation)}
               excludeTools={["automate"]}
@@ -98,6 +105,8 @@ export default function ToolList({
       defaultParametersFor(toolRegistry, step.operation),
     );
     const settingsLabel = t("automate.steps.settings", "Step settings");
+    const moveUpLabel = t("automate.steps.moveUp", "Move up");
+    const moveDownLabel = t("automate.steps.moveDown", "Move down");
 
     const meta = !ready ? (
       <button
@@ -120,8 +129,37 @@ export default function ToolList({
         title={toolDisplayName(t, toolRegistry, step.operation)}
         meta={meta}
         expanded={expanded}
+        needsSettings={!ready}
         actions={
           <>
+            {steps.length > 1 && (
+              <>
+                <ActionIcon
+                  variant="tertiary"
+                  accent="neutral"
+                  size="sm"
+                  className={classes.stepMove}
+                  disabled={index === 0}
+                  onClick={() => onMove(index, -1)}
+                  aria-label={moveUpLabel}
+                  title={moveUpLabel}
+                >
+                  <Icon name="arrow-up" size={16} />
+                </ActionIcon>
+                <ActionIcon
+                  variant="tertiary"
+                  accent="neutral"
+                  size="sm"
+                  className={classes.stepMove}
+                  disabled={index === steps.length - 1}
+                  onClick={() => onMove(index, 1)}
+                  aria-label={moveDownLabel}
+                  title={moveDownLabel}
+                >
+                  <Icon name="arrow-down" size={16} />
+                </ActionIcon>
+              </>
+            )}
             {SettingsComponent && (
               <ActionIcon
                 variant="tertiary"
