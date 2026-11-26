@@ -139,6 +139,16 @@ describe("AutomationRun", () => {
     expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
   });
 
+  test("holds back the results until the run has finished", () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    renderRun(
+      operation({ isLoading: true, files: [new File(["out"], "out.pdf")] }),
+    );
+
+    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Running step/ })).toBeTruthy();
+  });
+
   test("names how many files it will run on", () => {
     files.selected = [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")];
     renderRun(operation());

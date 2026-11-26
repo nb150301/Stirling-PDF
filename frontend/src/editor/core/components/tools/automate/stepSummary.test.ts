@@ -57,4 +57,33 @@ describe("summariseStepParameters", () => {
     expect(summary).toBe("Password set · Owner password set · Key length 256");
     expect(summary).not.toContain("hunter2");
   });
+
+  test("masks secret keys written with separators", () => {
+    const summary = summariseStepParameters(
+      t,
+      { api_key: "abc123", "private-key": "def456" },
+      {},
+    );
+    expect(summary).toBe("Api key set · Private key set");
+  });
+
+  test("masks values nested under a secret key", () => {
+    const summary = summariseStepParameters(
+      t,
+      { privateKey: { value: "abc123" } },
+      {},
+    );
+    expect(summary).toBe("Value set");
+    expect(summary).not.toContain("abc123");
+  });
+
+  test("compares nested options with their defaults by full path", () => {
+    expect(
+      summariseStepParameters(
+        t,
+        { a: { enabled: true }, b: { enabled: true } },
+        { a: { enabled: true }, b: { enabled: false } },
+      ),
+    ).toBe("Enabled");
+  });
 });

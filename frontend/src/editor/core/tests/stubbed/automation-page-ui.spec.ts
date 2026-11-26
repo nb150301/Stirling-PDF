@@ -13,7 +13,7 @@ import type { Page } from "@playwright/test";
 
 /**
  * IndexedDB persists across tests sharing a worker. Each test wipes the
- * automation store before navigating so the "Saved" list starts empty.
+ * automation store before navigating so the library starts with nothing saved.
  */
 async function clearAutomationStorage(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -79,14 +79,18 @@ test.describe("11. Automation Page", () => {
   });
 
   test.describe("11.1 Automation - Suggested Workflows", () => {
-    test("should display saved and suggested workflows", async ({ page }) => {
+    test("should display suggested workflows, and no Saved section while nothing is saved", async ({
+      page,
+    }) => {
       await expect(page).toHaveURL(/\/automate/);
       await ensureOnSelection(page);
 
       await expect(
         page.getByRole("heading", { name: "Automations" }),
       ).toBeVisible();
-      await expect(page.getByText("Saved").first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^Saved/ })).toHaveCount(
+        0,
+      );
       await expect(page.getByRole("button", { name: /^New$/ })).toBeVisible();
       await expect(page.getByText("Suggested").first()).toBeVisible();
 

@@ -4,8 +4,22 @@ import type { ToolId } from "@editor/types/toolId";
 
 const MAX_ARRAY_ITEMS = 3;
 const MAX_STRING_LENGTH = 24;
-// Values under these keys are never shown: the summary is on screen and in screenshots.
+// Values under these keys, or nested anywhere beneath them, are never shown: the
+// summary is on screen and in screenshots. Matched with separators removed, so
+// api_key and private-key count.
 const SECRET_KEY = /password|secret|token|apikey|privatekey|passphrase/i;
+
+function isSecretKey(key: string): boolean {
+  return SECRET_KEY.test(key.replace(/[\s_-]+/g, ""));
+}
+
+interface Setting {
+  /** Dotted path from the top of the parameters; defaults are matched on it. */
+  path: string;
+  key: string;
+  value: unknown;
+  secret: boolean;
+}
 
 function humaniseKey(key: string): string {
   const words = key
@@ -43,13 +57,17 @@ function formatValue(value: unknown): string | null {
 
 function flatten(
   params: Record<string, unknown>,
-  out: Array<[string, unknown]> = [],
-): Array<[string, unknown]> {
+  prefix = "",
+  parentSecret = false,
+  out: Setting[] = [],
+): Setting[] {
   for (const [key, value] of Object.entries(params)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const secret = parentSecret || isSecretKey(key);
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      flatten(value as Record<string, unknown>, out);
+      flatten(value as Record<string, unknown>, path, secret, out);
     } else {
-      out.push([key, value]);
+      out.push({ path, key, value, secret });
     }
   }
   return out;
@@ -72,10 +90,12 @@ export function summariseStepParameters(
   defaults: Record<string, unknown>,
 ): string | null {
   if (!parameters) return null;
-  const defaultEntries = new Map(flatten(defaults));
+  const defaultValues = new Map(
+    flatten(defaults).map((setting) => [setting.path, setting.value]),
+  );
   const parts: string[] = [];
-  for (const [key, value] of flatten(parameters)) {
-    if (defaultEntries.has(key) && sameValue(defaultEntries.get(key), value)) {
+  for (const { path, key, value, secret } of flatten(parameters)) {
+    if (defaultValues.has(path) && sameValue(defaultValues.get(path), value)) {
       continue;
     }
     const label = humaniseKey(key);
@@ -90,7 +110,7 @@ export function summariseStepParameters(
     const formatted = formatValue(value);
     if (formatted === null) continue;
     parts.push(
-      SECRET_KEY.test(key)
+      secret
         ? t("automate.steps.settingSet", "{{label}} set", { label })
         : `${label} ${formatted}`,
     );

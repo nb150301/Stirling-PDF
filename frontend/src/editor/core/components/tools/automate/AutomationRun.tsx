@@ -37,7 +37,7 @@ interface AutomationRunProps {
   /** Opens the builder on a step, offered when that step fails. */
   onEditStep: (index: number) => void;
   onFileClick: (file: File) => void;
-  onUndo: () => void;
+  onUndo: () => void | Promise<void>;
 }
 
 function initialSteps(automation: AutomationConfig): ExecutionStep[] {
@@ -82,9 +82,13 @@ export default function AutomationRun({
   );
 
   const isExecuting = automateOperation.isLoading;
+  // The operation publishes its files before it swaps them into the workspace and
+  // records Undo, so results count only once loading has ended.
   const hasResults =
-    automateOperation.files.length > 0 ||
-    automateOperation.downloadUrl !== null;
+    !isExecuting &&
+    (automateOperation.files.length > 0 ||
+      automateOperation.downloadUrl !== null);
+  const [isUndoing, setIsUndoing] = useState(false);
   const hasFiles = selectedFiles.length > 0;
 
   // Automations execute on the connected server. True on web (server-backed); on desktop
@@ -110,6 +114,17 @@ export default function AutomationRun({
         idx === stepIndex ? { ...step, status, error } : step,
       ),
     );
+
+  // Undo resets the results once it has restored the inputs; a run started in
+  // that window would lose its results to that reset.
+  const undo = async () => {
+    setIsUndoing(true);
+    try {
+      await onUndo();
+    } finally {
+      setIsUndoing(false);
+    }
+  };
 
   const executeAutomation = async () => {
     if (!hasFiles) return;
@@ -267,7 +282,7 @@ export default function AutomationRun({
                 size="sm"
                 leftSection={<Icon name="rotate-ccw" size={14} />}
                 onClick={executeAutomation}
-                disabled={!hasFiles || Boolean(signInReason)}
+                disabled={!hasFiles || isUndoing || Boolean(signInReason)}
               >
                 {t("automate.run.runAgain", "Run again")}
               </Button>
@@ -313,7 +328,7 @@ export default function AutomationRun({
               isVisible: true,
               operation: automateOperation,
               onFileClick,
-              onUndo,
+              onUndo: undo,
             })}
           </section>
         </>
