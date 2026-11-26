@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
@@ -228,21 +229,45 @@ describe("AutomationRun", () => {
   test("a retry that fails to start does not bring back a failed run's files", async () => {
     expectConsole.error(/Automation execution failed/);
     files.selected = [new File(["a"], "a.pdf")];
-    const resetResults = vi.fn();
-    renderRun(
-      operation({
-        files: [new File(["out"], "out.pdf")],
-        errorMessage: "Could not prepare the download",
-        resetResults,
-        executeOperation: vi.fn(async () => {
-          throw new Error("backend not ready");
-        }),
-      }),
+
+    function StatefulRun() {
+      const [outputs, setOutputs] = useState([new File(["out"], "out.pdf")]);
+      const [error, setError] = useState<string | null>(
+        "Could not prepare the download",
+      );
+      return (
+        <AutomationRun
+          automation={automation}
+          automateOperation={operation({
+            files: outputs,
+            errorMessage: error,
+            resetResults: () => setOutputs([]),
+            clearError: () => setError(null),
+            executeOperation: vi.fn(async () => {
+              throw new Error("backend not ready");
+            }),
+          })}
+          actions={[]}
+          editAction={{ label: "Customize", icon: "pencil", onClick: vi.fn() }}
+          onBack={vi.fn()}
+          onDone={vi.fn()}
+          onEditStep={vi.fn()}
+          onFileClick={vi.fn()}
+          onUndo={vi.fn()}
+        />
+      );
+    }
+    render(
+      <MantineProvider>
+        <StatefulRun />
+      </MantineProvider>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
-    expect(resetResults).toHaveBeenCalled();
     await screen.findByRole("button", { name: "Back to automations" });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Run on/ })).toBeTruthy();
   });
 
   test("names how many files it will run on", () => {
