@@ -29,6 +29,8 @@ interface ToolListProps {
   expandedStepId: string | null;
   /** A step just added: its picker opens straight away. */
   pickerStepId?: string | null;
+  /** A step to put focus on when the list first renders, e.g. the step a failed run's "Edit step" opened. */
+  initialFocusStepId?: string | null;
   isStepReady: (step: AutomationTool) => boolean;
   onToggleSettings: (stepId: string) => void;
   onSelectTool: (index: number, operation: string) => void;
@@ -45,6 +47,7 @@ export default function ToolList({
   toolRegistry,
   expandedStepId,
   pickerStepId = null,
+  initialFocusStepId = null,
   isStepReady,
   onToggleSettings,
   onSelectTool,
@@ -64,7 +67,14 @@ export default function ToolList({
   const [focusRequest, setFocusRequest] = useState<{
     stepId: string | null;
     label: string;
-  } | null>(null);
+  } | null>(() =>
+    initialFocusStepId
+      ? {
+          stepId: initialFocusStepId,
+          label: t("automate.steps.settings", "Step settings"),
+        }
+      : null,
+  );
   const addStepRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -84,7 +94,7 @@ export default function ToolList({
     card.setAttribute("data-revealing", "");
     const target = [
       card.querySelector<HTMLButtonElement>(
-        `button[aria-label="${focusRequest.label}"]`,
+        `button[aria-label="${CSS.escape(focusRequest.label)}"]`,
       ),
       ...Array.from(card.querySelectorAll<HTMLButtonElement>("button")),
     ].find(
@@ -92,6 +102,7 @@ export default function ToolList({
         button && !button.disabled && button.getClientRects().length > 0,
     );
     target?.focus();
+    target?.scrollIntoView?.({ block: "nearest" });
     card.removeAttribute("data-revealing");
   }, [focusRequest, steps]);
 

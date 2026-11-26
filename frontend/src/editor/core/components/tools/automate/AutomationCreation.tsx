@@ -55,8 +55,11 @@ export default function AutomationCreation({
   const { steps, saveBlocker } = form;
   const saveBlockerId = useId();
 
-  const [expandedStepId, setExpandedStepId] = useState<string | null>(
+  const [focusStepId] = useState<string | null>(() =>
     focusStepIndex !== undefined ? (steps[focusStepIndex]?.id ?? null) : null,
+  );
+  const [expandedStepId, setExpandedStepId] = useState<string | null>(
+    focusStepId,
   );
   const [pickerStepId, setPickerStepId] = useState<string | null>(null);
   const [unsavedWarningOpen, setUnsavedWarningOpen] = useState(false);
@@ -236,6 +239,7 @@ export default function AutomationCreation({
       />
 
       <ToolList
+        initialFocusStepId={focusStepId}
         steps={steps}
         toolRegistry={toolRegistry}
         expandedStepId={expandedStepId}

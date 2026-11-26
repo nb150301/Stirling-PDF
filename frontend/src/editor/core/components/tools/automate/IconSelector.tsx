@@ -40,6 +40,7 @@ export default function IconSelector({
       position="bottom-start"
       withArrow
       trapFocus
+      returnFocus
       withinPortal
       zIndex={Z_INDEX_AUTOMATE_DROPDOWN}
     >

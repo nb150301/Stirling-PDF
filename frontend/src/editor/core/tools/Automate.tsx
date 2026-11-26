@@ -57,6 +57,11 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   const automateOperation = useAutomateOperation();
   // Set by the workspace, which also counts the wait before a run begins.
   const runInFlightRef = useRef(false);
+  // A finished run's results and Undo would be dropped by opening the copy.
+  const hasResultsRef = useRef(false);
+  hasResultsRef.current =
+    automateOperation.files.length > 0 ||
+    automateOperation.downloadUrl !== null;
   const setRunInFlight = useCallback((running: boolean) => {
     runInFlightRef.current = running;
   }, []);
@@ -106,8 +111,10 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
       hasMovedRef.current = true;
       return;
     }
+    // "Edit step" lands focus on that step in the builder instead.
+    if (view.focusStepIndex !== undefined) return;
     focusHeading();
-  }, [view.step, view.automation?.id, builderSession]);
+  }, [view.step, view.automation?.id, builderSession, view.focusStepIndex]);
 
   const resetRef = useRef<() => void>(() => {});
   resetRef.current = () => {
@@ -210,6 +217,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
           const current = viewRef.current;
           if (
             !runInFlightRef.current &&
+            !hasResultsRef.current &&
             current.step === AUTOMATION_STEPS.RUN &&
             current.automation?.id === automation.id
           ) {

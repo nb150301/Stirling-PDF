@@ -95,9 +95,12 @@ export default function AutomationRun({
   // The operation publishes its files before it swaps them into the workspace and
   // records Undo, so results count only once loading has ended without an error:
   // a failure after that point (preparing the download) leaves files but no Undo.
+  // A failed Undo keeps its results on purpose, so it can be retried; only a
+  // run's own error hides them.
+  const [undoTried, setUndoTried] = useState(false);
   const hasResults =
     !isExecuting &&
-    !automateOperation.errorMessage &&
+    (!automateOperation.errorMessage || undoTried) &&
     (automateOperation.files.length > 0 ||
       automateOperation.downloadUrl !== null);
   const [isUndoing, setIsUndoing] = useState(false);
@@ -131,10 +134,10 @@ export default function AutomationRun({
   // that window would lose its results to that reset.
   const undo = async () => {
     setIsUndoing(true);
+    setUndoTried(true);
+    focusRunAfterUndo.current = true;
     try {
       await onUndo();
-      focusRunAfterUndo.current = true;
-      setExecutionSteps(initialSteps(automation));
     } finally {
       setIsUndoing(false);
     }
@@ -146,6 +149,7 @@ export default function AutomationRun({
   const summaryRef = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const runButtonRef = useRef<HTMLButtonElement>(null);
+  const runErrorRef = useRef<HTMLParagraphElement>(null);
   const focusRunAfterUndo = useRef(false);
   const hadResultsRef = useRef(hasResults);
   const hadFailedStepRef = useRef(false);
@@ -179,6 +183,8 @@ export default function AutomationRun({
     if (!hasFiles) return;
     setExecutionSteps(initialSteps(automation));
     automateOperation.clearError();
+    setUndoTried(false);
+    focusRunAfterUndo.current = false;
     // A failed run can leave files with no Undo record; drop them now, so a
     // start that fails before the operation resets its own state cannot bring
     // them back as results.
@@ -235,11 +241,13 @@ export default function AutomationRun({
       hadResultsRef.current &&
       focusRunAfterUndo.current
     ) {
+      // Undo succeeded: the results are gone and the inputs are back.
       focusRunAfterUndo.current = false;
+      setExecutionSteps(initialSteps(automation));
       runButtonRef.current?.focus({ preventScroll: true });
     }
     hadResultsRef.current = hasResults;
-  }, [hasResults]);
+  }, [hasResults, automation]);
 
   const canRetry = failedStep && !isExecuting;
   useEffect(() => {
@@ -252,14 +260,24 @@ export default function AutomationRun({
   // download after the last step) is shown under the list instead.
   const runError =
     !isExecuting && !failedStep ? automateOperation.errorMessage : null;
+  const showsRunError = runError !== null;
+  const hadRunErrorRef = useRef(false);
+  useEffect(() => {
+    if (showsRunError && !hadRunErrorRef.current) {
+      runErrorRef.current?.focus({ preventScroll: true });
+    }
+    hadRunErrorRef.current = showsRunError;
+  }, [showsRunError]);
 
   const stepCount = automation.operations.length;
 
   const runLabel = isExecuting
-    ? t("automate.run.progress", "Running step {{current}} of {{total}}…", {
-        current: Math.max(runningIndex, 0) + 1,
-        total: stepCount,
-      })
+    ? runningIndex < 0
+      ? t("automate.run.starting", "Starting…")
+      : t("automate.run.progress", "Running step {{current}} of {{total}}…", {
+          current: runningIndex + 1,
+          total: stepCount,
+        })
     : hasFiles
       ? t("automate.run.runOn", "Run on {{count}} files", {
           count: selectedFiles.length,
@@ -360,7 +378,13 @@ export default function AutomationRun({
       </div>
 
       {runError && (
-        <Text size="sm" role="alert" c="var(--c-danger)">
+        <Text
+          size="sm"
+          role="alert"
+          c="var(--c-danger)"
+          ref={runErrorRef}
+          tabIndex={-1}
+        >
           {runError}
         </Text>
       )}

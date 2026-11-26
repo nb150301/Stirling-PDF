@@ -101,6 +101,11 @@ export default function AutomationStepCard({
         <StepBadge index={index} status={status} />
         <div className={classes.stepText}>
           <span className={classes.stepTitle}>
+            <VisuallyHidden>
+              {t("automate.steps.position", "Step {{n}}:", {
+                n: index + 1,
+              })}{" "}
+            </VisuallyHidden>
             {title}
             {statusText && <VisuallyHidden>, {statusText}</VisuallyHidden>}
           </span>

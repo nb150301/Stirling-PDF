@@ -123,7 +123,7 @@ describe("AutomationRun", () => {
     ).toHaveProperty("disabled", true);
   });
 
-  test("while running, shows its progress on the button and offers no way out", () => {
+  test("while running, shows that on the button and offers no way out", () => {
     files.selected = [new File(["a"], "a.pdf")];
     renderRun(operation({ isLoading: true }), {
       actions: [
@@ -131,9 +131,10 @@ describe("AutomationRun", () => {
       ],
     });
 
-    expect(
-      screen.getByRole("button", { name: /^Running step 1 of 2/ }),
-    ).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: /^Starting/ })).toHaveProperty(
+      "disabled",
+      true,
+    );
     expect(
       screen.queryByRole("button", { name: "Back to automations" }),
     ).toBeNull();
@@ -148,7 +149,7 @@ describe("AutomationRun", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
-    expect(screen.getByRole("button", { name: /^Running step/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Starting/ })).toBeTruthy();
   });
 
   test("shows no results when the run ended in an error", () => {
