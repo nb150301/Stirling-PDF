@@ -181,6 +181,7 @@ export default function AutomationRun({
         subtitle={t("automate.sequence.steps", "{{count}} steps", {
           count: stepCount,
         })}
+        info={automation.description || undefined}
         onBack={onBack}
         actions={
           <AutomationActionsMenu
@@ -191,10 +192,6 @@ export default function AutomationRun({
           />
         }
       />
-
-      {automation.description && (
-        <p className={classes.description}>{automation.description}</p>
-      )}
 
       <div className={classes.stepsHeader}>
         <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>

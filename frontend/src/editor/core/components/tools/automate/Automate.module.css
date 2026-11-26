@@ -32,6 +32,33 @@
   min-width: 0;
 }
 
+.headerTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.headerInfo {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0.125rem;
+  border: 0;
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  color: var(--c-text-subtle);
+  cursor: help;
+}
+
+.headerInfo:hover {
+  color: var(--c-text);
+}
+
+.headerInfo:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 1px;
+}
+
 .headerTitle {
   font-size: 0.9375rem;
   font-weight: 600;
@@ -206,13 +233,6 @@
 .row:focus-within .rowChevron,
 .row[data-menu-open] .rowChevron {
   opacity: 0;
-}
-
-.description {
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  color: var(--c-text-muted);
 }
 
 .stepList {

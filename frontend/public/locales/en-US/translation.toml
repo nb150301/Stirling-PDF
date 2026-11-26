@@ -2320,6 +2320,7 @@ title_one = "{{count}} fillable field added"
 title_other = "{{count}} fillable fields added"
 
 [automate]
+about = "About this automation"
 back = "Back to automations"
 copyToSaved = "Copy to Saved"
 customize = "Customize"
