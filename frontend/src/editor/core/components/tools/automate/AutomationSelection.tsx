@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { VisuallyHidden } from "@mantine/core";
 import { Button } from "@editor/ui/Button";
 import { Icon } from "@editor/ui/Icon";
 import AutomationEntry from "@editor/components/tools/automate/AutomationEntry";
@@ -158,6 +159,7 @@ export default function AutomationSelection({
         <section className={classes.section}>
           <h3 className={classes.sectionLabel}>
             {t("automate.selection.saved.title", "Saved")}
+            <VisuallyHidden>, </VisuallyHidden>
             <span className={classes.sectionCount}>
               {savedAutomations.length}
             </span>

@@ -127,22 +127,22 @@ export default function AutomationRun({
     setIsUndoing(true);
     try {
       await onUndo();
+      focusRunAfterUndo.current = true;
       setExecutionSteps(initialSteps(automation));
     } finally {
       setIsUndoing(false);
     }
   };
 
-  // The run button that had focus unmounts when results arrive, so focus moves
-  // to the summary rather than falling to the page.
+  // The control that had focus unmounts or is disabled at each turn of a run:
+  // the run button when results or a failure arrive, Undo once it has restored
+  // the inputs. Focus moves to what replaced it rather than falling to the page.
   const summaryRef = useRef<HTMLDivElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const runButtonRef = useRef<HTMLButtonElement>(null);
+  const focusRunAfterUndo = useRef(false);
   const hadResultsRef = useRef(hasResults);
-  useEffect(() => {
-    if (hasResults && !hadResultsRef.current) {
-      summaryRef.current?.focus({ preventScroll: true });
-    }
-    hadResultsRef.current = hasResults;
-  }, [hasResults]);
+  const hadFailedStepRef = useRef(false);
 
   const executeAutomation = async () => {
     if (!hasFiles) return;
@@ -175,6 +175,27 @@ export default function AutomationRun({
   const failedStep = executionSteps.some(
     (step) => step.status === EXECUTION_STATUS.ERROR,
   );
+
+  useEffect(() => {
+    if (hasResults && !hadResultsRef.current) {
+      summaryRef.current?.focus({ preventScroll: true });
+    } else if (
+      !hasResults &&
+      hadResultsRef.current &&
+      focusRunAfterUndo.current
+    ) {
+      focusRunAfterUndo.current = false;
+      runButtonRef.current?.focus({ preventScroll: true });
+    }
+    hadResultsRef.current = hasResults;
+  }, [hasResults]);
+
+  useEffect(() => {
+    if (failedStep && !hadFailedStepRef.current) {
+      retryRef.current?.focus({ preventScroll: true });
+    }
+    hadFailedStepRef.current = failedStep;
+  }, [failedStep]);
   // A failure with no step to sit on (signature check, no server, preparing the
   // download after the last step) is shown under the list instead.
   const runError =
@@ -273,6 +294,7 @@ export default function AutomationRun({
                         leftSection={<Icon name="rotate-ccw" size={14} />}
                         onClick={executeAutomation}
                         disabled={!hasFiles || Boolean(signInReason)}
+                        ref={retryRef}
                       >
                         {t("automate.run.retry", "Retry")}
                       </Button>
@@ -403,6 +425,7 @@ export default function AutomationRun({
 
           <div className={classes.footer}>
             <Button
+              ref={runButtonRef}
               fullWidth
               leftSection={
                 isExecuting ? (

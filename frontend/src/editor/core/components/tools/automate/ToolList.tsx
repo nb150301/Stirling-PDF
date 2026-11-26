@@ -56,34 +56,37 @@ export default function ToolList({
 }: ToolListProps) {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
-  // A move re-renders the list and can disable the control that had focus (Move
-  // up on what is now step 1), which drops focus and hides the hover-only arrows.
-  // Focus goes back to the same control on the moved step, or the next enabled one.
-  const [focusAfterMove, setFocusAfterMove] = useState<{
+  // A move can disable the control that had focus (Move up on what is now step
+  // 1), and picking a tool unmounts the picker that had it; either would drop
+  // focus to the page and hide the hover-only arrows. Focus goes to the named
+  // control on that step instead, or its first enabled one.
+  const [focusRequest, setFocusRequest] = useState<{
     stepId: string;
     label: string;
   } | null>(null);
 
   useEffect(() => {
-    if (!focusAfterMove) return;
+    if (!focusRequest) return;
     const card = listRef.current?.querySelector(
-      `[data-step-id="${focusAfterMove.stepId}"]`,
+      `[data-step-id="${focusRequest.stepId}"]`,
     );
     const candidates = [
       card?.querySelector<HTMLButtonElement>(
-        `button[aria-label="${focusAfterMove.label}"]`,
+        `button[aria-label="${focusRequest.label}"]`,
       ),
       ...Array.from(card?.querySelectorAll<HTMLButtonElement>("button") ?? []),
     ];
     candidates.find((button) => button && !button.disabled)?.focus();
-    setFocusAfterMove(null);
-  }, [focusAfterMove, steps]);
+    setFocusRequest(null);
+  }, [focusRequest, steps]);
+
+  const settingsLabel = t("automate.steps.settings", "Step settings");
 
   const menuLabelAt = (index: number) =>
     t("automate.steps.menu", "More for step {{n}}", { n: index + 1 });
 
   const move = (index: number, delta: -1 | 1, label: string) => {
-    setFocusAfterMove({ stepId: steps[index].id, label });
+    setFocusRequest({ stepId: steps[index].id, label });
     onMove(index, delta);
   };
 
@@ -92,6 +95,7 @@ export default function ToolList({
       return (
         <AutomationStepCard
           index={index}
+          stepId={step.id}
           title={
             <span style={{ color: "var(--c-text-muted)", fontWeight: 400 }}>
               {t("automate.steps.chooseTool", "Choose a tool")}
@@ -115,7 +119,10 @@ export default function ToolList({
             ref={step.id === pickerStepId ? scrollIntoViewOnMount : undefined}
           >
             <ToolSelector
-              onSelect={(operation) => onSelectTool(index, operation)}
+              onSelect={(operation) => {
+                setFocusRequest({ stepId: step.id, label: settingsLabel });
+                onSelectTool(index, operation);
+              }}
               excludeTools={["automate"]}
               toolRegistry={toolRegistry}
               placeholder={t("automate.steps.searchTools", "Search tools…")}
@@ -135,7 +142,6 @@ export default function ToolList({
       step.parameters,
       defaultParametersFor(toolRegistry, step.operation),
     );
-    const settingsLabel = t("automate.steps.settings", "Step settings");
     const moveUpLabel = t("automate.steps.moveUp", "Move up");
     const moveDownLabel = t("automate.steps.moveDown", "Move down");
     const menuLabel = menuLabelAt(index);

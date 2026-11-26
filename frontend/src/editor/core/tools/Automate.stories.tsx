@@ -198,11 +198,9 @@ export const DuplicatedSuggestion: Story = {
     await pickMenuItem(menu, "Duplicate");
     const panel = await panelOf(context);
     await panel.findByRole("heading", { name: /^Saved/ }, STAGE_TIMEOUT);
-    await waitFor(
-      () =>
-        expect(panel.getAllByRole("button", { name: SUGGESTED })).toHaveLength(
-          2,
-        ),
+    await panel.findByRole(
+      "button",
+      { name: `${SUGGESTED} (copy)` },
       STAGE_TIMEOUT,
     );
   },
@@ -365,6 +363,22 @@ export const EditAutomation: Story = {
       panel.getByRole("textbox", { name: /^Description/ }),
     ).toHaveValue(SAVED.description);
     await expect(panel.queryByText("Needs settings")).toBeNull();
+  },
+};
+
+export const RenameAutomation: Story = {
+  play: async (context) => {
+    const panel = await saveThenEdit(context);
+    const name = panel.getByRole("textbox", { name: /^Name/ });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Renamed scans");
+    await userEvent.click(panel.getByRole("button", { name: "Save" }));
+    await panel.findByRole("button", { name: RUN_BUTTON }, STAGE_TIMEOUT);
+    await userEvent.click(
+      panel.getByRole("button", { name: "Back to automations" }),
+    );
+    await panel.findByRole("button", { name: "Renamed scans" }, STAGE_TIMEOUT);
+    await expect(panel.queryByRole("button", { name: SAVED.name })).toBeNull();
   },
 };
 

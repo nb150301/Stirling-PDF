@@ -41,6 +41,8 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   const { registerToolReset } = useToolWorkflow();
 
   const [view, setView] = useState<AutomationStepData>(LIBRARY);
+  const viewRef = useRef(view);
+  viewRef.current = view;
   // Remounts the builder per session so its form seeds from the automation.
   const [builderSession, setBuilderSession] = useState(0);
   // Where Cancel in the builder returns to: the workspace it was opened from, or the library.
@@ -80,7 +82,16 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   // has not moved yet.
   const surfaceRef = useRef<HTMLDivElement>(null);
   const hasMovedRef = useRef(false);
-  const focusHeadingAfterDelete = useRef(false);
+  // A library delete removes the row whose menu opened the dialog, so focus goes
+  // to the heading once both the delete and the dialog's close have finished,
+  // in whichever order they land.
+  const deleteFocus = useRef({ deleted: false, closed: false });
+  const focusHeadingOnceDeleteSettles = () => {
+    if (deleteFocus.current.deleted && deleteFocus.current.closed) {
+      deleteFocus.current = { deleted: false, closed: false };
+      focusHeading();
+    }
+  };
   const focusHeading = () =>
     surfaceRef.current
       ?.querySelector<HTMLElement>("[data-automate-heading]")
@@ -121,7 +132,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
     return [
       {
         key: "runOnFolder",
-        label: t("automate.runOnFolder", "Run on a folder automatically"),
+        label: t("automate.run.runOnFolderTitle", "Run this on every new file"),
         icon: "folder-input",
         onClick: open,
       },
@@ -158,6 +169,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
       danger: true,
       separated: true,
       onClick: () => {
+        deleteFocus.current = { deleted: false, closed: false };
         setPendingDelete(automation);
         setDeleteOpen(true);
       },
@@ -180,10 +192,20 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
       icon: "copy",
       onClick: async () => {
         try {
-          const copy = await copyFromSuggested(automation);
+          const copy = await copyFromSuggested({
+            ...automation,
+            name: t("automate.copyName", "{{name}} (copy)", {
+              name: automation.name,
+            }),
+          });
           // From the suggestion's own workspace, open the copy so the user sees
-          // what was made; in the library the new Saved row shows it.
-          if (view.step === AUTOMATION_STEPS.RUN) {
+          // what was made; in the library the new Saved row shows it. Read the
+          // view after the save: the user may have left while it ran.
+          const current = viewRef.current;
+          if (
+            current.step === AUTOMATION_STEPS.RUN &&
+            current.automation?.id === automation.id
+          ) {
             go({
               step: AUTOMATION_STEPS.RUN,
               automation: copy,
@@ -205,7 +227,10 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
     try {
       await deleteAutomation(automation.id);
       if (view.automation?.id === automation.id) go(LIBRARY);
-      else focusHeadingAfterDelete.current = true;
+      else {
+        deleteFocus.current.deleted = true;
+        focusHeadingOnceDeleteSettles();
+      }
     } catch (error) {
       console.error("Failed to delete automation:", error);
       onError?.(`Failed to delete automation: ${automation.name}`);
@@ -329,11 +354,8 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
         onClose={() => setDeleteOpen(false)}
         onExitTransitionEnd={() => {
           setPendingDelete(null);
-          // The row whose menu opened the dialog is gone, so focus cannot return to it.
-          if (focusHeadingAfterDelete.current) {
-            focusHeadingAfterDelete.current = false;
-            focusHeading();
-          }
+          deleteFocus.current.closed = true;
+          focusHeadingOnceDeleteSettles();
         }}
         title={t("automate.delete.title", "Delete automation?")}
         centered
