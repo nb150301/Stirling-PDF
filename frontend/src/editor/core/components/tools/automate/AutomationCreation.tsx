@@ -206,6 +206,7 @@ export default function AutomationCreation({
           />
         }
         leftSectionPointerEvents="all"
+        leftSectionWidth="3rem"
       />
 
       <Textarea
