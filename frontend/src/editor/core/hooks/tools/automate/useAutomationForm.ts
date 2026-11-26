@@ -193,13 +193,13 @@ export function useAutomationForm({
 
   const saveBlocker = useMemo((): SaveBlocker | null => {
     if (automationName.trim() === "") return { kind: "name" };
-    if (!steps.some((step) => step.operation !== "")) {
-      return { kind: "noSteps" };
-    }
     const clearedIndex = steps.findIndex(
       (step) => step.operation === "" && clearedStepIds.has(step.id),
     );
     if (clearedIndex >= 0) return { kind: "stepNoTool", index: clearedIndex };
+    if (!steps.some((step) => step.operation !== "")) {
+      return { kind: "noSteps" };
+    }
     const index = steps.findIndex(
       (step) => step.operation !== "" && !stepReady(step),
     );

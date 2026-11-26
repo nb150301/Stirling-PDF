@@ -302,6 +302,30 @@ export const DiscardChanges: Story = {
   },
 };
 
+export const ReorderKeepsFocus: Story = {
+  play: async (context) => {
+    const panel = await openCreation(context);
+    for (const tool of SAVED.tools) {
+      await chooseTool(panel, tool);
+      await closeOpenSettings(panel);
+    }
+    const cards = panel.getAllByTestId("automation-step-card");
+    // Keyboard focus inside a card reveals its move arrows.
+    within(cards[0]).getByRole("button", { name: "More for step 1" }).focus();
+    within(cards[0]).getByRole("button", { name: "Move down" }).focus();
+    await userEvent.keyboard("{Enter}");
+    // The moved step is now last, so its Move down is disabled and focus moves
+    // to its Move up, which stays shown for keyboard users.
+    await waitFor(() => {
+      const focused = context.canvasElement.ownerDocument.activeElement;
+      expect(focused?.closest('[data-testid="automation-step-card"]')).toBe(
+        panel.getAllByTestId("automation-step-card")[1],
+      );
+      expect(focused?.getAttribute("aria-label")).toBe("Move up");
+    }, STAGE_TIMEOUT);
+  },
+};
+
 export const ReadyToSave: Story = {
   play: async (context) => {
     const panel = await fillAutomation(context);

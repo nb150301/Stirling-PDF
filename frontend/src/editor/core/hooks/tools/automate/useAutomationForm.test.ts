@@ -76,6 +76,17 @@ describe("useAutomationForm", () => {
     expect(result.current.saveBlocker).toBeNull();
   });
 
+  test("names a lone cleared step rather than asking for a step", () => {
+    const { result } = create();
+    act(() => result.current.setAutomationName("Shrink"));
+    act(() => result.current.setStepTool(0, "compress"));
+    act(() => result.current.clearStepTool(0));
+    expect(result.current.saveBlocker).toEqual({
+      kind: "stepNoTool",
+      index: 0,
+    });
+  });
+
   test("registry defaults count as configured", () => {
     const { result } = create();
     act(() => result.current.setAutomationName("Turn"));

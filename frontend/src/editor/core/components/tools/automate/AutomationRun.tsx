@@ -30,6 +30,8 @@ interface AutomationRunProps {
   actions: AutomationAction[];
   /** The visible edit entry point: Edit for a saved automation, Customize for a suggestion. */
   editAction: { label: string; icon: IconName; onClick: () => void };
+  /** Told when a run starts and when it settles, including the wait before it begins. */
+  onRunningChange?: (running: boolean) => void;
   /** Offered after a successful run; omitted where the Processor cannot take this automation. */
   onRunOnFolder?: () => void;
   onBack: () => void;
@@ -65,6 +67,7 @@ export default function AutomationRun({
   actions,
   editAction,
   onRunOnFolder,
+  onRunningChange,
   onBack,
   onDone,
   onEditStep,
@@ -86,6 +89,9 @@ export default function AutomationRun({
   // results land in another automation's workspace.
   const [isStarting, setIsStarting] = useState(false);
   const isExecuting = automateOperation.isLoading || isStarting;
+  useEffect(() => {
+    onRunningChange?.(isExecuting);
+  }, [isExecuting, onRunningChange]);
   // The operation publishes its files before it swaps them into the workspace and
   // records Undo, so results count only once loading has ended without an error:
   // a failure after that point (preparing the download) leaves files but no Undo.

@@ -59,25 +59,40 @@ export default function ToolList({
   // A move can disable the control that had focus (Move up on what is now step
   // 1), and picking a tool unmounts the picker that had it; either would drop
   // focus to the page and hide the hover-only arrows. Focus goes to the named
-  // control on that step instead, or its first enabled one.
+  // control on that step instead, or its first enabled one; with no step to
+  // land on (the last one was removed), Add step.
   const [focusRequest, setFocusRequest] = useState<{
-    stepId: string;
+    stepId: string | null;
     label: string;
   } | null>(null);
+  const addStepRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!focusRequest) return;
-    const card = listRef.current?.querySelector(
-      `[data-step-id="${focusRequest.stepId}"]`,
-    );
-    const candidates = [
-      card?.querySelector<HTMLButtonElement>(
+    setFocusRequest(null);
+    const card = focusRequest.stepId
+      ? listRef.current?.querySelector<HTMLElement>(
+          `[data-step-id="${focusRequest.stepId}"]`,
+        )
+      : null;
+    if (!card) {
+      addStepRef.current?.focus();
+      return;
+    }
+    // The move arrows are hidden until the card has hover or focus, and a hidden
+    // button cannot take focus; reveal them while focus is placed.
+    card.setAttribute("data-revealing", "");
+    const target = [
+      card.querySelector<HTMLButtonElement>(
         `button[aria-label="${focusRequest.label}"]`,
       ),
-      ...Array.from(card?.querySelectorAll<HTMLButtonElement>("button") ?? []),
-    ];
-    candidates.find((button) => button && !button.disabled)?.focus();
-    setFocusRequest(null);
+      ...Array.from(card.querySelectorAll<HTMLButtonElement>("button")),
+    ].find(
+      (button) =>
+        button && !button.disabled && button.getClientRects().length > 0,
+    );
+    target?.focus();
+    card.removeAttribute("data-revealing");
   }, [focusRequest, steps]);
 
   const settingsLabel = t("automate.steps.settings", "Step settings");
@@ -88,6 +103,24 @@ export default function ToolList({
   const move = (index: number, delta: -1 | 1, label: string) => {
     setFocusRequest({ stepId: steps[index].id, label });
     onMove(index, delta);
+  };
+
+  const remove = (index: number) => {
+    const next = steps[index + 1];
+    const previous = steps[index - 1];
+    setFocusRequest(
+      next
+        ? { stepId: next.id, label: menuLabelAt(index) }
+        : previous
+          ? { stepId: previous.id, label: menuLabelAt(index - 1) }
+          : { stepId: null, label: "" },
+    );
+    onRemove(index);
+  };
+
+  const closeSettings = (stepId: string) => {
+    setFocusRequest({ stepId, label: settingsLabel });
+    onToggleSettings(stepId);
   };
 
   const renderStep = (step: AutomationTool, index: number) => {
@@ -106,7 +139,7 @@ export default function ToolList({
               variant="tertiary"
               accent="neutral"
               size="sm"
-              onClick={() => onRemove(index)}
+              onClick={() => remove(index)}
               aria-label={t("automate.steps.remove", "Remove step")}
               title={t("automate.steps.remove", "Remove step")}
             >
@@ -150,6 +183,7 @@ export default function ToolList({
       <button
         type="button"
         className={classes.warningChip}
+        disabled={!SettingsComponent}
         onClick={() => {
           if (!expanded) onToggleSettings(step.id);
         }}
@@ -251,7 +285,7 @@ export default function ToolList({
                 <Menu.Item
                   leftSection={<Icon name="trash" size={16} />}
                   style={{ color: "var(--c-danger)" }}
-                  onClick={() => onRemove(index)}
+                  onClick={() => remove(index)}
                 >
                   {t("automate.steps.remove", "Remove step")}
                 </Menu.Item>
@@ -277,7 +311,7 @@ export default function ToolList({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => onToggleSettings(step.id)}
+              onClick={() => closeSettings(step.id)}
               style={{ alignSelf: "flex-end" }}
             >
               {t("automate.steps.done", "Done")}
@@ -305,7 +339,12 @@ export default function ToolList({
           </Fragment>
         ))}
       </div>
-      <button type="button" className={classes.addStep} onClick={onAdd}>
+      <button
+        type="button"
+        className={classes.addStep}
+        onClick={onAdd}
+        ref={addStepRef}
+      >
         <Icon name="plus" size={16} />
         {t("automate.steps.add", "Add step")}
       </button>

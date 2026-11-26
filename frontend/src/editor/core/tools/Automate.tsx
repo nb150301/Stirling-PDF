@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Stack, Text, Group } from "@mantine/core";
 import { useNavigationActions } from "@editor/contexts/NavigationContext";
@@ -55,8 +55,11 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const automateOperation = useAutomateOperation();
+  // Set by the workspace, which also counts the wait before a run begins.
   const runInFlightRef = useRef(false);
-  runInFlightRef.current = automateOperation.isLoading;
+  const setRunInFlight = useCallback((running: boolean) => {
+    runInFlightRef.current = running;
+  }, []);
   const { regularTools: toolRegistry } = useToolRegistry();
   const {
     savedAutomations,
@@ -298,6 +301,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
                   }
             }
             onRunOnFolder={pipelineOpener(automation) ?? undefined}
+            onRunningChange={setRunInFlight}
             onBack={() => go(LIBRARY)}
             onDone={() => {
               go(LIBRARY);

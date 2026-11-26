@@ -358,7 +358,7 @@
    Removed, not transparent, so nothing invisible sits there to be clicked.
    Touch screens cannot hover and always show them. */
 @media (hover: hover) {
-  .stepCard:not(:hover, :focus-within) .stepMove {
+  .stepCard:not(:hover, :focus-within, [data-revealing]) .stepMove {
     display: none;
   }
 }
@@ -407,6 +407,10 @@
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
+}
+
+.warningChip:disabled {
+  cursor: default;
 }
 
 .addStep {
