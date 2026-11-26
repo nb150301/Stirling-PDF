@@ -176,9 +176,9 @@
 }
 
 /* Chevron at rest says "opens"; on hover or focus the same slot becomes the
-   menu. The slot sits over the row button, so only the menu takes clicks, and
-   only where it can be seen: on a touch screen, which cannot hover, a tap there
-   opens the row, and the workspace header carries the same actions. */
+   menu. The slot sits over the row button, so only the menu takes clicks. A
+   touch screen cannot hover, so there the menu is always shown in place of the
+   chevron and a tap never lands on a control it cannot see. */
 .rowTrailing {
   position: absolute;
   top: 50%;
@@ -217,8 +217,12 @@
 }
 
 @media (hover: none) {
-  .row:not(:focus-within, [data-menu-open]) .rowMenu {
-    pointer-events: none;
+  .rowMenu {
+    opacity: 1;
+  }
+
+  .rowChevron {
+    opacity: 0;
   }
 }
 
