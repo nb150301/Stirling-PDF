@@ -32,6 +32,8 @@ interface AutomationCreationProps {
   existingAutomation?: AutomationConfig;
   /** Leaves the builder without saving; called only once unsaved changes are confirmed lost. */
   onBack: () => void;
+  /** Names where the back arrow goes, when that is not the library. */
+  backLabel?: string;
   onComplete: (automation: AutomationConfig) => void;
   toolRegistry: Partial<ToolRegistry>;
   /** Opens this step's settings on arrival, e.g. from a failed run's "Edit step". */
@@ -42,6 +44,7 @@ export default function AutomationCreation({
   mode,
   existingAutomation,
   onBack,
+  backLabel,
   onComplete,
   toolRegistry,
   focusStepIndex,
@@ -150,6 +153,7 @@ export default function AutomationCreation({
       <AutomatePanelHeader
         title={title}
         onBack={requestLeave}
+        backLabel={backLabel}
         actions={
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
@@ -258,12 +262,8 @@ export default function AutomationCreation({
               {saveBlocker.kind === "stepNeedsSettings" ? (
                 <button
                   type="button"
+                  className={classes.inlineLink}
                   onClick={() => setExpandedStepId(steps[saveBlocker.index].id)}
-                  style={{
-                    all: "unset",
-                    cursor: "pointer",
-                    textDecoration: "underline",
-                  }}
                 >
                   {blockerText(saveBlocker)}
                 </button>

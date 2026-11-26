@@ -1,7 +1,6 @@
 /* One visual language for the three Automate modes (library, workspace,
-   builder): the same header, the same row, the same step card. The panel is
-   ~255px of content, so everything here is single-column and truncates rather
-   than wraps. */
+   builder): the same header, the same row, the same step card. Everything is
+   single-column and truncates rather than wraps, so it holds at any panel width. */
 
 .surface {
   display: flex;
@@ -252,7 +251,7 @@
 .stepCard[data-needs-settings] .stepIndex {
   border-color: var(--c-warning);
   background: var(--c-warning-subtle);
-  color: var(--c-warning);
+  color: var(--c-warning-text);
 }
 
 .stepCard[data-clickable] .stepHead {
@@ -390,7 +389,7 @@
   border: 0;
   border-radius: var(--mantine-radius-sm);
   background: var(--c-warning-subtle);
-  color: var(--c-warning);
+  color: var(--c-warning-text);
   font: inherit;
   font-size: 0.75rem;
   font-weight: 500;
@@ -461,6 +460,22 @@
   display: flex;
   align-items: flex-end;
   gap: 0.75rem;
+}
+
+.inlineLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.inlineLink:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .footer {

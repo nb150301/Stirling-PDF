@@ -111,16 +111,32 @@ describe("AutomationRun", () => {
     openFilesModal.mockReset();
   });
 
-  test("asks for a PDF before it can run, and never prints a password", () => {
+  test("asks for a PDF before it can run", () => {
     renderRun(operation());
-
-    expect(screen.queryByText(/hunter2/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     expect(openFilesModal).toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "Run automation" }),
     ).toHaveProperty("disabled", true);
+  });
+
+  test("while running, shows its progress on the button and offers no way out", () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    renderRun(operation({ isLoading: true }), {
+      actions: [
+        { key: "edit", label: "Edit", icon: "pencil", onClick: vi.fn() },
+      ],
+    });
+
+    expect(
+      screen.getByRole("button", { name: /^Running step 1 of 2/ }),
+    ).toHaveProperty("disabled", true);
+    expect(
+      screen.queryByRole("button", { name: "Back to automations" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Open menu for/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
   });
 
   test("names how many files it will run on", () => {

@@ -46,9 +46,11 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   // Where Cancel in the builder returns to: the workspace it was opened from, or the library.
   const [builderReturn, setBuilderReturn] =
     useState<AutomationStepData>(LIBRARY);
+  // Kept until the dialog's close transition ends, so its message keeps the name.
   const [pendingDelete, setPendingDelete] = useState<AutomationConfig | null>(
     null,
   );
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const automateOperation = useAutomateOperation();
   const { regularTools: toolRegistry } = useToolRegistry();
@@ -136,7 +138,10 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
       icon: "trash",
       danger: true,
       separated: true,
-      onClick: () => setPendingDelete(automation),
+      onClick: () => {
+        setPendingDelete(automation);
+        setDeleteOpen(true);
+      },
     },
   ];
 
@@ -167,7 +172,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
 
   const confirmDelete = async () => {
     const automation = pendingDelete;
-    setPendingDelete(null);
+    setDeleteOpen(false);
     if (!automation) return;
     try {
       await deleteAutomation(automation.id);
@@ -189,6 +194,14 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
             existingAutomation={view.automation}
             focusStepIndex={view.focusStepIndex}
             onBack={() => go(builderReturn)}
+            backLabel={
+              builderReturn.step === AUTOMATION_STEPS.RUN &&
+              builderReturn.automation
+                ? t("automate.backTo", "Back to {{name}}", {
+                    name: builderReturn.automation.name,
+                  })
+                : undefined
+            }
             onComplete={(saved) => {
               refreshAutomations();
               go({
@@ -283,8 +296,9 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
     <div className={classes.surface}>
       {renderView()}
       <Modal
-        opened={pendingDelete !== null}
-        onClose={() => setPendingDelete(null)}
+        opened={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onExitTransitionEnd={() => setPendingDelete(null)}
         title={t("automate.delete.title", "Delete automation?")}
         centered
         zIndex={Z_INDEX_AUTOMATE_MODAL}
@@ -300,7 +314,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
             )}
           </Text>
           <Group gap="sm" justify="flex-end">
-            <Button variant="secondary" onClick={() => setPendingDelete(null)}>
+            <Button variant="secondary" onClick={() => setDeleteOpen(false)}>
               {t("automate.delete.cancel", "Cancel")}
             </Button>
             <Button accent="danger" onClick={confirmDelete}>

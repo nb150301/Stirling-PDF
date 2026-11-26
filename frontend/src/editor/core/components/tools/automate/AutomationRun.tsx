@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Text } from "@mantine/core";
+import { Loader, Text } from "@mantine/core";
 import { Button } from "@editor/ui/Button";
 import { Icon, type IconName } from "@editor/ui/Icon";
 import { useFilesModalContext } from "@editor/contexts/FilesModalContext";
@@ -168,14 +168,16 @@ export default function AutomationRun({
           count: stepCount,
         })}
         info={automation.description || undefined}
-        onBack={onBack}
+        onBack={isExecuting ? undefined : onBack}
         actions={
-          <AutomationActionsMenu
-            actions={actions}
-            label={t("automate.entryMenu.label", "Open menu for {{title}}", {
-              title: automation.name,
-            })}
-          />
+          !isExecuting && (
+            <AutomationActionsMenu
+              actions={actions}
+              label={t("automate.entryMenu.label", "Open menu for {{title}}", {
+                title: automation.name,
+              })}
+            />
+          )
         }
       />
 
@@ -196,10 +198,7 @@ export default function AutomationRun({
         )}
       </div>
 
-      <div
-        className={classes.stepList}
-        aria-label={t("automate.steps.label", "Steps")}
-      >
+      <div className={classes.stepList}>
         {automation.operations.map((op, index) => {
           const step = executionSteps[index];
           return (
@@ -347,10 +346,15 @@ export default function AutomationRun({
           <div className={classes.footer}>
             <Button
               fullWidth
-              leftSection={<Icon name="play" size={16} />}
+              leftSection={
+                isExecuting ? (
+                  <Loader size={14} color="currentColor" />
+                ) : (
+                  <Icon name="play" size={16} />
+                )
+              }
               onClick={executeAutomation}
               disabled={isExecuting || !hasFiles || Boolean(signInReason)}
-              loading={isExecuting}
               aria-live="polite"
             >
               {runLabel}

@@ -2314,6 +2314,7 @@ title_other = "{{count}} fillable fields added"
 [automate]
 about = "About this automation"
 back = "Back to automations"
+backTo = "Back to {{name}}"
 customize = "Customize"
 desc = "Build multi-step workflows by chaining together PDF actions. Ideal for recurring tasks."
 duplicate = "Duplicate"
@@ -2355,9 +2356,6 @@ placeholder = "My automation"
 
 [automate.creation.tools]
 add = "Add a tool..."
-
-[automate.creation.tooltip.header]
-title = "About Automations"
 
 [automate.creation.unsavedChanges]
 cancel = "Keep editing"
