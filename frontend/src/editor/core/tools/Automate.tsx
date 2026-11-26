@@ -191,6 +191,34 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
             actions={
               isSaved ? savedActions(automation) : suggestedActions(automation)
             }
+            editAction={
+              isSaved
+                ? {
+                    label: t("edit", "Edit"),
+                    icon: "pencil",
+                    onClick: () => openBuilder(AutomationMode.EDIT, automation),
+                  }
+                : {
+                    label: t("automate.customize", "Customize"),
+                    icon: "sliders-horizontal",
+                    onClick: () =>
+                      openBuilder(AutomationMode.SUGGESTED, automation),
+                  }
+            }
+            onSave={
+              isSaved
+                ? undefined
+                : async () => {
+                    try {
+                      await copyFromSuggested(automation);
+                    } catch (error) {
+                      console.error("Failed to save automation:", error);
+                      onError?.(
+                        `Failed to save automation: ${automation.name}`,
+                      );
+                    }
+                  }
+            }
             onBack={() => go(LIBRARY)}
             onDone={() => {
               go(LIBRARY);

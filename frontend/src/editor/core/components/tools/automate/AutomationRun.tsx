@@ -2,7 +2,8 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "@mantine/core";
 import { Button } from "@editor/ui/Button";
-import { Icon } from "@editor/ui/Icon";
+import { Icon, type IconName } from "@editor/ui/Icon";
+import { useFilesModalContext } from "@editor/contexts/FilesModalContext";
 import { useConnectedServer } from "@editor/hooks/useConnectedServer";
 import { useViewScopedFiles } from "@editor/hooks/tools/shared/useViewScopedFiles";
 import { useToolRegistry } from "@editor/contexts/ToolRegistryContext";
@@ -31,6 +32,10 @@ interface AutomationRunProps {
   automateOperation: ReturnType<typeof useAutomateOperation>;
   /** The header menu: the same actions the automation's library row offers. */
   actions: AutomationAction[];
+  /** The visible edit entry point: Edit for a saved automation, Customize for a suggestion. */
+  editAction: { label: string; icon: IconName; onClick: () => void };
+  /** Saves an automation that is not in the library yet; omitted once it is. */
+  onSave?: () => Promise<void>;
   onBack: () => void;
   onDone: () => void;
   /** Opens the builder on a step, offered when that step fails. */
@@ -62,6 +67,8 @@ export default function AutomationRun({
   automation,
   automateOperation,
   actions,
+  editAction,
+  onSave,
   onBack,
   onDone,
   onEditStep,
@@ -72,6 +79,8 @@ export default function AutomationRun({
   const selectedFiles = useViewScopedFiles();
   const { regularTools: toolRegistry } = useToolRegistry();
   const cleanup = useResourceCleanup();
+  const { openFilesModal } = useFilesModalContext();
+  const [savedToLibrary, setSavedToLibrary] = useState(false);
 
   const [executionSteps, setExecutionSteps] = useState<ExecutionStep[]>(() =>
     initialSteps(automation),
@@ -142,19 +151,22 @@ export default function AutomationRun({
 
   const stepCount = automation.operations.length;
 
-  const runHint = signInReason
-    ? signInReason
-    : !hasFiles
-      ? t(
-          "automate.run.needsFiles",
-          "Select or upload a PDF to run this automation.",
-        )
-      : isExecuting && runningIndex >= 0
-        ? t("automate.run.progress", "Running step {{current}} of {{total}}…", {
-            current: runningIndex + 1,
-            total: stepCount,
-          })
-        : null;
+  const runLabel = isExecuting
+    ? t("automate.run.progress", "Running step {{current}} of {{total}}…", {
+        current: Math.max(runningIndex, 0) + 1,
+        total: stepCount,
+      })
+    : hasFiles
+      ? t("automate.run.runOn", "Run on {{count}} files", {
+          count: selectedFiles.length,
+        })
+      : t("automate.sequence.run", "Run automation");
+
+  const saveToLibrary = async () => {
+    if (!onSave) return;
+    await onSave();
+    setSavedToLibrary(true);
+  };
 
   return (
     <>
@@ -180,6 +192,23 @@ export default function AutomationRun({
       {automation.description && (
         <p className={classes.description}>{automation.description}</p>
       )}
+
+      <div className={classes.stepsHeader}>
+        <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>
+          {t("automate.steps.label", "Steps")}
+        </h3>
+        {!isExecuting && (
+          <Button
+            variant="tertiary"
+            accent="neutral"
+            size="sm"
+            leftSection={<Icon name={editAction.icon} size={14} />}
+            onClick={editAction.onClick}
+          >
+            {editAction.label}
+          </Button>
+        )}
+      </div>
 
       <div
         className={classes.stepList}
@@ -207,16 +236,27 @@ export default function AutomationRun({
                 {step?.error && (
                   <div className={classes.stepError} role="alert">
                     <span>{step.error}</span>
-                    <Button
-                      variant="secondary"
-                      accent="neutral"
-                      size="sm"
-                      leftSection={<Icon name="pencil" size={14} />}
-                      onClick={() => onEditStep(index)}
-                      style={{ alignSelf: "flex-start" }}
-                    >
-                      {t("automate.run.editStep", "Edit step")}
-                    </Button>
+                    <div className={classes.stepErrorActions}>
+                      <Button
+                        variant="secondary"
+                        accent="neutral"
+                        size="sm"
+                        leftSection={<Icon name="rotate-ccw" size={14} />}
+                        onClick={executeAutomation}
+                        disabled={!hasFiles || Boolean(signInReason)}
+                      >
+                        {t("automate.run.retry", "Retry")}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        accent="neutral"
+                        size="sm"
+                        leftSection={<Icon name="pencil" size={14} />}
+                        onClick={() => onEditStep(index)}
+                      >
+                        {t("automate.run.editStep", "Edit step")}
+                      </Button>
+                    </div>
                   </div>
                 )}
               </AutomationStepCard>
@@ -234,24 +274,55 @@ export default function AutomationRun({
       {hasResults ? (
         <>
           <div className={classes.summary} role="status">
-            <Icon
-              name="circle-check"
-              size={16}
-              className={classes.summaryIcon}
-            />
-            <span style={{ flex: 1 }}>
-              {t("automate.run.allDone", "All {{count}} steps done", {
-                count: stepCount,
-              })}
-            </span>
-            <Button
-              variant="tertiary"
-              accent="neutral"
-              size="sm"
-              onClick={onDone}
-            >
-              {t("automate.run.done", "Done")}
-            </Button>
+            <div className={classes.summaryTitle}>
+              <Icon
+                name="circle-check"
+                size={16}
+                className={classes.summaryIcon}
+              />
+              <span style={{ flex: 1 }}>
+                {t("automate.run.allDone", "All {{count}} steps done", {
+                  count: stepCount,
+                })}
+              </span>
+              <Button
+                variant="tertiary"
+                accent="neutral"
+                size="sm"
+                onClick={onDone}
+              >
+                {t("automate.run.done", "Done")}
+              </Button>
+            </div>
+            <div className={classes.summaryActions}>
+              <Button
+                variant="secondary"
+                accent="neutral"
+                size="sm"
+                leftSection={<Icon name="rotate-ccw" size={14} />}
+                onClick={executeAutomation}
+                disabled={!hasFiles || Boolean(signInReason)}
+              >
+                {t("automate.run.runAgain", "Run again")}
+              </Button>
+              {onSave &&
+                (savedToLibrary ? (
+                  <span className={classes.savedNote}>
+                    <Icon name="check" size={14} />
+                    {t("automate.run.saved", "Saved to your automations")}
+                  </span>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    accent="neutral"
+                    size="sm"
+                    leftSection={<Icon name="bookmark-plus" size={14} />}
+                    onClick={saveToLibrary}
+                  >
+                    {t("automate.run.save", "Save")}
+                  </Button>
+                ))}
+            </div>
           </div>
           <section className={classes.section}>
             <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>
@@ -271,7 +342,24 @@ export default function AutomationRun({
             <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>
               {t("files.title", "Files")}
             </h3>
-            {createFilesToolStep(asContent, { selectedFiles })}
+            {hasFiles ? (
+              createFilesToolStep(asContent, { selectedFiles })
+            ) : (
+              <div className={classes.needsFiles}>
+                <span className={classes.needsFilesTitle}>
+                  <Icon name="file-up" size={16} />
+                  {t("automate.run.needsFile", "Add a PDF to run this")}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftSection={<Icon name="upload" size={14} />}
+                  onClick={() => openFilesModal({})}
+                >
+                  {t("automate.run.upload", "Upload")}
+                </Button>
+              </div>
+            )}
           </section>
 
           <div className={classes.footer}>
@@ -281,14 +369,13 @@ export default function AutomationRun({
               onClick={executeAutomation}
               disabled={isExecuting || !hasFiles || Boolean(signInReason)}
               loading={isExecuting}
+              aria-live="polite"
             >
-              {isExecuting
-                ? t("automate.sequence.running", "Running automation…")
-                : t("automate.sequence.run", "Run automation")}
+              {runLabel}
             </Button>
-            {runHint && (
+            {signInReason && (
               <p className={classes.hint} role="status">
-                {runHint}
+                {signInReason}
               </p>
             )}
           </div>

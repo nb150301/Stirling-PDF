@@ -2404,9 +2404,16 @@ allDone_one = "{{count}} step done"
 allDone_other = "All {{count}} steps done"
 done = "Done"
 editStep = "Edit step"
-needsFiles = "Select or upload a PDF to run this automation."
+needsFile = "Add a PDF to run this"
 progress = "Running step {{current}} of {{total}}…"
 results = "Results"
+retry = "Retry"
+runAgain = "Run again"
+runOn_one = "Run on {{count}} file"
+runOn_other = "Run on {{count}} files"
+save = "Save"
+saved = "Saved to your automations"
+upload = "Upload"
 
 [automate.selection.activity]
 title = "Frequent workflows"
@@ -2419,7 +2426,6 @@ title = "Suggested"
 
 [automate.sequence]
 run = "Run automation"
-running = "Running automation…"
 signInToRun = "Sign in to run automations."
 steps_one = "{{count}} step"
 steps_other = "{{count}} steps"
@@ -2441,6 +2447,7 @@ remove = "Remove step"
 searchTools = "Search tools…"
 settingOff = "{{label}} off"
 settings = "Step settings"
+settingSet = "{{label}} set"
 
 [automation.suggested]
 emailPreparation = "Email Preparation"

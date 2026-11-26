@@ -162,6 +162,11 @@ export default function AutomationSelection({
       <section className={classes.section}>
         <h3 className={classes.sectionLabel}>
           {t("automate.selection.saved.title", "Saved")}
+          {savedAutomations.length > 0 && (
+            <span className={classes.sectionCount}>
+              {savedAutomations.length}
+            </span>
+          )}
         </h3>
         {savedAutomations.length === 0 ? (
           <p className={classes.emptyHint}>

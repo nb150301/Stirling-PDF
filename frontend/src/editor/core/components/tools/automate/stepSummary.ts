@@ -4,6 +4,8 @@ import type { ToolId } from "@editor/types/toolId";
 
 const MAX_ARRAY_ITEMS = 3;
 const MAX_STRING_LENGTH = 24;
+// Values under these keys are never shown: the summary is on screen and in screenshots.
+const SECRET_KEY = /password|secret|token|apikey|privatekey|passphrase/i;
 
 function humaniseKey(key: string): string {
   const words = key
@@ -59,7 +61,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /**
  * One-line description of how a step's parameters differ from its tool's
- * defaults, e.g. "Angle 90 · Grayscale". Returns null when nothing differs, so
+ * defaults, e.g. "Angle 90 · Grayscale". Secret values (passwords, tokens) are
+ * reported as set, never printed. Returns null when nothing differs, so
  * the caller can say "Default settings". Keys are humanised from the parameter
  * names: tools do not publish translated labels for their parameters.
  */
@@ -85,7 +88,12 @@ export function summariseStepParameters(
       continue;
     }
     const formatted = formatValue(value);
-    if (formatted !== null) parts.push(`${label} ${formatted}`);
+    if (formatted === null) continue;
+    parts.push(
+      SECRET_KEY.test(key)
+        ? t("automate.steps.settingSet", "{{label}} set", { label })
+        : `${label} ${formatted}`,
+    );
   }
   return parts.length > 0 ? parts.join(" · ") : null;
 }

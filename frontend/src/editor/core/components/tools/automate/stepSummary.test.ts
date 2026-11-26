@@ -47,4 +47,14 @@ describe("summariseStepParameters", () => {
       summariseStepParameters(t, { removeLinks: false }, { removeLinks: true }),
     ).toBe("Remove links off");
   });
+
+  test("never prints a secret value", () => {
+    const summary = summariseStepParameters(
+      t,
+      { password: "hunter2", ownerPassword: "s3cret", keyLength: 256 },
+      {},
+    );
+    expect(summary).toBe("Password set · Owner password set · Key length 256");
+    expect(summary).not.toContain("hunter2");
+  });
 });

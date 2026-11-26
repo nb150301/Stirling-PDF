@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MantineProvider } from "@mantine/core";
+import AutomationRun from "@editor/components/tools/automate/AutomationRun";
+import type { AutomationConfig } from "@editor/types/automation";
+import type { useAutomateOperation } from "@editor/hooks/tools/automate/useAutomateOperation";
+
+type Operation = ReturnType<typeof useAutomateOperation>;
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (_key: string, fallback: string, values?: Record<string, unknown>) =>
+      fallback.replace(/\{\{(\w+)\}\}/g, (_, k: string) =>
+        String(values?.[k] ?? ""),
+      ),
+  }),
+}));
+
+const files = vi.hoisted(() => ({ selected: [] as File[] }));
+const openFilesModal = vi.hoisted(() => vi.fn());
+vi.mock("@editor/hooks/tools/shared/useViewScopedFiles", () => ({
+  useViewScopedFiles: () => files.selected,
+}));
+vi.mock("@editor/hooks/useConnectedServer", () => ({
+  useConnectedServer: () => true,
+}));
+vi.mock("@editor/contexts/FilesModalContext", () => ({
+  useFilesModalContext: () => ({ openFilesModal }),
+}));
+vi.mock("@editor/utils/resourceManager", () => ({
+  useResourceCleanup: () => () => {},
+}));
+vi.mock("@editor/components/tools/shared/FilesToolStep", () => ({
+  createFilesToolStep: () => <div>selected files</div>,
+}));
+vi.mock("@editor/components/tools/shared/ReviewToolStep", () => ({
+  createReviewToolStep: () => <div>review</div>,
+}));
+vi.mock("@editor/contexts/ToolRegistryContext", () => ({
+  useToolRegistry: () => ({
+    regularTools: {
+      rotate: {
+        name: "Rotate",
+        operationConfig: { defaultParameters: { angle: 0 } },
+      },
+      addPassword: {
+        name: "Add Password",
+        operationConfig: { defaultParameters: { password: "" } },
+      },
+    },
+  }),
+}));
+
+const automation: AutomationConfig = {
+  id: "suggested-1",
+  name: "Lock it",
+  operations: [
+    { operation: "rotate", parameters: { angle: 90 } },
+    { operation: "addPassword", parameters: { password: "hunter2" } },
+  ],
+  createdAt: "",
+  updatedAt: "",
+};
+
+function operation(overrides: Partial<Operation> = {}): Operation {
+  return {
+    isLoading: false,
+    files: [],
+    downloadUrl: null,
+    errorMessage: null,
+    executeOperation: vi.fn(),
+    resetResults: vi.fn(),
+    clearError: vi.fn(),
+    ...overrides,
+  } as unknown as Operation;
+}
+
+function renderRun(
+  op: Operation,
+  props: Partial<Parameters<typeof AutomationRun>[0]> = {},
+) {
+  const handlers = {
+    onBack: vi.fn(),
+    onDone: vi.fn(),
+    onEditStep: vi.fn(),
+    onFileClick: vi.fn(),
+    onUndo: vi.fn(),
+    onSave: vi.fn(async () => {}),
+    editAction: {
+      label: "Customize",
+      icon: "pencil" as const,
+      onClick: vi.fn(),
+    },
+  };
+  render(
+    <MantineProvider>
+      <AutomationRun
+        automation={automation}
+        automateOperation={op}
+        actions={[]}
+        {...handlers}
+        {...props}
+      />
+    </MantineProvider>,
+  );
+  return handlers;
+}
+
+describe("AutomationRun", () => {
+  beforeEach(() => {
+    files.selected = [];
+    openFilesModal.mockReset();
+  });
+
+  test("asks for a PDF before it can run, and never prints a password", () => {
+    renderRun(operation());
+
+    expect(screen.getByText("Angle 90")).toBeTruthy();
+    expect(screen.getByText("Password set")).toBeTruthy();
+    expect(screen.queryByText(/hunter2/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    expect(openFilesModal).toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Run automation" }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  test("names how many files it will run on", () => {
+    files.selected = [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")];
+    renderRun(operation());
+
+    expect(
+      screen.getByRole("button", { name: "Run on 2 files" }),
+    ).toHaveProperty("disabled", false);
+  });
+
+  test("offers Retry and Edit step on the failed step", async () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    const executeOperation = vi.fn(
+      async (config: {
+        onStepError: (index: number, error: string) => void;
+      }) => {
+        config.onStepError(1, "Password too short");
+      },
+    );
+    const handlers = renderRun(operation({ executeOperation } as never));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
+    await screen.findByText("Password too short");
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit step" }));
+    expect(handlers.onEditStep).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(executeOperation).toHaveBeenCalledTimes(2);
+  });
+
+  test("after a run, offers Run again and saving an unsaved automation once", async () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    const handlers = renderRun(
+      operation({ files: [new File(["out"], "out.pdf")] }),
+    );
+
+    expect(screen.getByRole("button", { name: "Run again" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(screen.getByText("Saved to your automations")).toBeTruthy(),
+    );
+    expect(handlers.onSave).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  test("a saved automation has no Save action", () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    renderRun(operation({ files: [new File(["out"], "out.pdf")] }), {
+      onSave: undefined,
+    });
+
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+});
