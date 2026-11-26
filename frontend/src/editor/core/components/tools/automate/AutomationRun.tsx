@@ -36,6 +36,8 @@ interface AutomationRunProps {
   editAction: { label: string; icon: IconName; onClick: () => void };
   /** Saves an automation that is not in the library yet; omitted once it is. */
   onSave?: () => Promise<void>;
+  /** Offered after a successful run; omitted where the Processor cannot take this automation. */
+  onRunOnFolder?: () => void;
   onBack: () => void;
   onDone: () => void;
   /** Opens the builder on a step, offered when that step fails. */
@@ -69,6 +71,7 @@ export default function AutomationRun({
   actions,
   editAction,
   onSave,
+  onRunOnFolder,
   onBack,
   onDone,
   onEditStep,
@@ -323,6 +326,30 @@ export default function AutomationRun({
                   </Button>
                 ))}
             </div>
+            {onRunOnFolder && (
+              <button
+                type="button"
+                className={classes.runOnFolder}
+                onClick={onRunOnFolder}
+              >
+                <Icon name="folder-input" size={16} />
+                <span className={classes.runOnFolderText}>
+                  <span className={classes.runOnFolderTitle}>
+                    {t(
+                      "automate.run.runOnFolderTitle",
+                      "Run this on every new file",
+                    )}
+                  </span>
+                  <span className={classes.runOnFolderHint}>
+                    {t(
+                      "automate.run.runOnFolderHint",
+                      "Make it a pipeline in the PDF Processor",
+                    )}
+                  </span>
+                </span>
+                <Icon name="arrow-right" size={14} />
+              </button>
+            )}
           </div>
           <section className={classes.section}>
             <h3 className={classes.sectionLabel} style={{ paddingInline: 0 }}>
