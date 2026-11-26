@@ -55,6 +55,8 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const automateOperation = useAutomateOperation();
+  const runInFlightRef = useRef(false);
+  runInFlightRef.current = automateOperation.isLoading;
   const { regularTools: toolRegistry } = useToolRegistry();
   const {
     savedAutomations,
@@ -200,9 +202,11 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
           });
           // From the suggestion's own workspace, open the copy so the user sees
           // what was made; in the library the new Saved row shows it. Read the
-          // view after the save: the user may have left while it ran.
+          // view after the save: the user may have left, or started a run whose
+          // results must stay on this workspace.
           const current = viewRef.current;
           if (
+            !runInFlightRef.current &&
             current.step === AUTOMATION_STEPS.RUN &&
             current.automation?.id === automation.id
           ) {

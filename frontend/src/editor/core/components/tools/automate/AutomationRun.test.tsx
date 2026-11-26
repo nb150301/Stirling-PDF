@@ -186,6 +186,40 @@ describe("AutomationRun", () => {
     );
   });
 
+  test("keeps a failed step's Retry and Edit step back until the run settles", () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    const executeOperation = vi.fn(
+      (config: { onStepError: (index: number, error: string) => void }) => {
+        config.onStepError(1, "Password too short");
+        return new Promise<void>(() => {});
+      },
+    );
+    renderRun(operation({ executeOperation } as never));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
+    expect(screen.getByText("Password too short")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit step" })).toBeNull();
+  });
+
+  test("announces each step as it starts and as it finishes", () => {
+    files.selected = [new File(["a"], "a.pdf")];
+    const executeOperation = vi.fn(
+      (config: {
+        onStepStart: (index: number) => void;
+        onStepComplete: (index: number) => void;
+      }) => {
+        config.onStepStart(0);
+        config.onStepComplete(0);
+        return new Promise<void>(() => {});
+      },
+    );
+    renderRun(operation({ executeOperation } as never));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Run on/ }));
+    expect(screen.getByText(/^Step 1 of 2 done:/)).toBeTruthy();
+  });
+
   test("names how many files it will run on", () => {
     files.selected = [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")];
     renderRun(operation());

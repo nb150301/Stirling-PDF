@@ -144,6 +144,19 @@ export default function AutomationRun({
   const hadResultsRef = useRef(hasResults);
   const hadFailedStepRef = useRef(false);
 
+  // Each step's start and finish, for the polite live region below; a step's
+  // failure is announced by its own alert instead.
+  const [announcement, setAnnouncement] = useState("");
+  const announcementValues = (stepIndex: number) => ({
+    current: stepIndex + 1,
+    total: automation.operations.length,
+    tool: toolDisplayName(
+      t,
+      toolRegistry,
+      automation.operations[stepIndex]?.operation ?? "",
+    ),
+  });
+
   const executeAutomation = async () => {
     if (!hasFiles) return;
     setExecutionSteps(initialSteps(automation));
@@ -153,10 +166,26 @@ export default function AutomationRun({
       await automateOperation.executeOperation(
         {
           automationConfig: automation,
-          onStepStart: (stepIndex) =>
-            setStepStatus(stepIndex, EXECUTION_STATUS.RUNNING),
-          onStepComplete: (stepIndex) =>
-            setStepStatus(stepIndex, EXECUTION_STATUS.COMPLETED),
+          onStepStart: (stepIndex) => {
+            setStepStatus(stepIndex, EXECUTION_STATUS.RUNNING);
+            setAnnouncement(
+              t(
+                "automate.run.progressStep",
+                "Running step {{current}} of {{total}}: {{tool}}",
+                announcementValues(stepIndex),
+              ),
+            );
+          },
+          onStepComplete: (stepIndex) => {
+            setStepStatus(stepIndex, EXECUTION_STATUS.COMPLETED);
+            setAnnouncement(
+              t(
+                "automate.run.stepDone",
+                "Step {{current}} of {{total}} done: {{tool}}",
+                announcementValues(stepIndex),
+              ),
+            );
+          },
           onStepError: (stepIndex, error) =>
             setStepStatus(stepIndex, EXECUTION_STATUS.ERROR, error),
         },
@@ -190,20 +219,19 @@ export default function AutomationRun({
     hadResultsRef.current = hasResults;
   }, [hasResults]);
 
+  const canRetry = failedStep && !isExecuting;
   useEffect(() => {
-    if (failedStep && !hadFailedStepRef.current) {
+    if (canRetry && !hadFailedStepRef.current) {
       retryRef.current?.focus({ preventScroll: true });
     }
-    hadFailedStepRef.current = failedStep;
-  }, [failedStep]);
+    hadFailedStepRef.current = canRetry;
+  }, [canRetry]);
   // A failure with no step to sit on (signature check, no server, preparing the
   // download after the last step) is shown under the list instead.
   const runError =
     !isExecuting && !failedStep ? automateOperation.errorMessage : null;
 
   const stepCount = automation.operations.length;
-  const runningOperation =
-    runningIndex >= 0 ? automation.operations[runningIndex] : undefined;
 
   const runLabel = isExecuting
     ? t("automate.run.progress", "Running step {{current}} of {{total}}…", {
@@ -215,17 +243,6 @@ export default function AutomationRun({
           count: selectedFiles.length,
         })
       : t("automate.sequence.run", "Run automation");
-  const progressAnnouncement = runningOperation
-    ? t(
-        "automate.run.progressStep",
-        "Running step {{current}} of {{total}}: {{tool}}",
-        {
-          current: runningIndex + 1,
-          total: stepCount,
-          tool: toolDisplayName(t, toolRegistry, runningOperation.operation),
-        },
-      )
-    : "";
 
   return (
     <>
@@ -270,7 +287,7 @@ export default function AutomationRun({
 
       {/* Mounted before the run starts: a live region that appears with its
           first message is often not announced. */}
-      <VisuallyHidden aria-live="polite">{progressAnnouncement}</VisuallyHidden>
+      <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
 
       <div className={classes.stepList}>
         {automation.operations.map((op, index) => {
@@ -286,28 +303,32 @@ export default function AutomationRun({
                 {step?.error && (
                   <div className={classes.stepError} role="alert">
                     <span>{step.error}</span>
-                    <div className={classes.stepErrorActions}>
-                      <Button
-                        variant="secondary"
-                        accent="neutral"
-                        size="sm"
-                        leftSection={<Icon name="rotate-ccw" size={14} />}
-                        onClick={executeAutomation}
-                        disabled={!hasFiles || Boolean(signInReason)}
-                        ref={retryRef}
-                      >
-                        {t("automate.run.retry", "Retry")}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        accent="neutral"
-                        size="sm"
-                        leftSection={<Icon name="pencil" size={14} />}
-                        onClick={() => onEditStep(index)}
-                      >
-                        {t("automate.run.editStep", "Edit step")}
-                      </Button>
-                    </div>
+                    {/* Held until the run settles, so Retry cannot start a
+                        second run under the one still finishing. */}
+                    {!isExecuting && (
+                      <div className={classes.stepErrorActions}>
+                        <Button
+                          variant="secondary"
+                          accent="neutral"
+                          size="sm"
+                          leftSection={<Icon name="rotate-ccw" size={14} />}
+                          onClick={executeAutomation}
+                          disabled={!hasFiles || Boolean(signInReason)}
+                          ref={retryRef}
+                        >
+                          {t("automate.run.retry", "Retry")}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          accent="neutral"
+                          size="sm"
+                          leftSection={<Icon name="pencil" size={14} />}
+                          onClick={() => onEditStep(index)}
+                        >
+                          {t("automate.run.editStep", "Edit step")}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </AutomationStepCard>
