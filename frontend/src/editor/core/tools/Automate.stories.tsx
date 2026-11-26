@@ -487,6 +487,22 @@ export const UndoRestoresRun: Story = {
   },
 };
 
+export const EditAndBackKeepsResults: Story = {
+  tags: RUNS_AN_AUTOMATION,
+  parameters: repairsToSample,
+  play: async (context) => {
+    await runAutomationToResults(context);
+    const panel = await panelOf(context);
+    await userEvent.click(panel.getByRole("button", { name: "Edit" }));
+    await panel.findByText("Edit automation", { exact: true }, STAGE_TIMEOUT);
+    await userEvent.click(
+      panel.getByRole("button", { name: `Back to ${SAVED.name}` }),
+    );
+    await panel.findByRole("button", { name: "Run again" }, STAGE_TIMEOUT);
+    await expect(panel.getByRole("button", { name: "Undo" })).toBeVisible();
+  },
+};
+
 export const UndoOperationTooltip: Story = {
   tags: RUNS_AN_AUTOMATION,
   parameters: repairsToSample,

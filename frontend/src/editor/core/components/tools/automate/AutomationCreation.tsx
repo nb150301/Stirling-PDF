@@ -161,7 +161,7 @@ export default function AutomationCreation({
     <>
       <AutomatePanelHeader
         title={title}
-        onBack={requestLeave}
+        onBack={saving ? undefined : requestLeave}
         backLabel={backLabel}
         actions={
           <Menu position="bottom-end" withinPortal>
@@ -258,7 +258,8 @@ export default function AutomationCreation({
       />
 
       <div className={classes.footer}>
-        {saveError ? (
+        {/* What blocks Save now outranks an earlier failed save. */}
+        {saveError && !saveBlocker ? (
           <Text size="xs" role="alert" c="var(--c-danger)">
             {saveError}
           </Text>
@@ -284,7 +285,12 @@ export default function AutomationCreation({
           )
         )}
         <div className={classes.footerButtons}>
-          <Button variant="secondary" accent="neutral" onClick={requestLeave}>
+          <Button
+            variant="secondary"
+            accent="neutral"
+            onClick={requestLeave}
+            disabled={saving}
+          >
             {t("automate.creation.cancel", "Cancel")}
           </Button>
           <Button

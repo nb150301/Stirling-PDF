@@ -76,10 +76,15 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   const pipelineOpener = useOpenAsPipeline();
 
   const go = (next: AutomationStepData) => {
-    if (
-      next.step !== AUTOMATION_STEPS.RUN ||
-      next.automation?.id !== view.automation?.id
-    ) {
+    // A run's results and Undo survive a trip from its workspace to the builder
+    // and back; any other move drops them.
+    const sameAutomation = next.automation?.id === view.automation?.id;
+    const keepsResults =
+      sameAutomation &&
+      (next.step === AUTOMATION_STEPS.RUN ||
+        (next.step === AUTOMATION_STEPS.CREATION &&
+          view.step === AUTOMATION_STEPS.RUN));
+    if (!keepsResults) {
       automateOperation.resetResults();
       automateOperation.clearError();
     }
@@ -273,6 +278,9 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
             }
             onComplete={(saved) => {
               refreshAutomations();
+              // The saved steps may differ from the ones that produced the results.
+              automateOperation.resetResults();
+              automateOperation.clearError();
               go({
                 step: AUTOMATION_STEPS.RUN,
                 automation: saved,
@@ -289,6 +297,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
         const isSaved = view.source === "saved";
         return (
           <AutomationRun
+            key={automation.id}
             automation={automation}
             automateOperation={automateOperation}
             actions={
