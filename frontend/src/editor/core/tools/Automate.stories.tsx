@@ -338,9 +338,18 @@ export const DeleteConfirmation: Story = {
     await saveToLibrary(context);
     const menu = await openEntryMenu(context, SAVED.name);
     await pickMenuItem(menu, "Delete");
-    await bodyOf(context).findByRole(
+    const dialog = await bodyOf(context).findByRole(
       "dialog",
       { name: "Delete automation?" },
+      STAGE_TIMEOUT,
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete" }),
+    );
+    const panel = await panelOf(context);
+    await waitFor(
+      () =>
+        expect(panel.queryByRole("button", { name: SAVED.name })).toBeNull(),
       STAGE_TIMEOUT,
     );
   },
@@ -413,9 +422,8 @@ export const StepFailed: Story = {
   play: async (context) => {
     const panel = await runSavedAutomation(context);
     await panel.findByRole("button", { name: "Retry" }, STAGE_TIMEOUT);
-    await expect(
-      panel.getByRole("button", { name: "Edit step" }),
-    ).toBeVisible();
+    await userEvent.click(panel.getByRole("button", { name: "Edit step" }));
+    await panel.findByText("Edit automation", { exact: true }, STAGE_TIMEOUT);
   },
 };
 
@@ -427,6 +435,18 @@ export const AutomationResults: Story = {
   tags: RUNS_AN_AUTOMATION,
   parameters: repairsToSample,
   play: runAutomationToResults,
+};
+
+export const UndoRestoresRun: Story = {
+  tags: RUNS_AN_AUTOMATION,
+  parameters: repairsToSample,
+  play: async (context) => {
+    await runAutomationToResults(context);
+    const panel = await panelOf(context);
+    await userEvent.click(panel.getByRole("button", { name: "Undo" }));
+    await panel.findByRole("button", { name: RUN_BUTTON }, STAGE_TIMEOUT);
+    await expect(panel.queryByRole("button", { name: "Run again" })).toBeNull();
+  },
 };
 
 export const UndoOperationTooltip: Story = {

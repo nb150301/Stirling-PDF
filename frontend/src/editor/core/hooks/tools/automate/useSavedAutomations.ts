@@ -54,18 +54,20 @@ export function useSavedAutomations() {
 
   /** Saves a copy of a suggestion; expects the icon already as an iconMap key. */
   const copyFromSuggested = useCallback(
-    async (suggestedAutomation: AutomationConfig) => {
+    async (
+      suggestedAutomation: AutomationConfig,
+    ): Promise<AutomationConfig> => {
       try {
         const { automationStorage } =
           await import("@editor/services/automationStorage");
-        await automationStorage.saveAutomation({
+        const saved = await automationStorage.saveAutomation({
           name: suggestedAutomation.name,
           description: suggestedAutomation.description,
           icon: suggestedAutomation.icon,
           operations: suggestedAutomation.operations,
         });
-        // Refresh the list after saving
         refreshAutomations();
+        return saved;
       } catch (err) {
         console.error("Error copying suggested automation:", err);
         throw err;

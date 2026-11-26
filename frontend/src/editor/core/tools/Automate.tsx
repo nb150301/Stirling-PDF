@@ -80,14 +80,17 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
   // has not moved yet.
   const surfaceRef = useRef<HTMLDivElement>(null);
   const hasMovedRef = useRef(false);
+  const focusHeadingAfterDelete = useRef(false);
+  const focusHeading = () =>
+    surfaceRef.current
+      ?.querySelector<HTMLElement>("[data-automate-heading]")
+      ?.focus({ preventScroll: true });
   useEffect(() => {
     if (!hasMovedRef.current) {
       hasMovedRef.current = true;
       return;
     }
-    surfaceRef.current
-      ?.querySelector<HTMLElement>("[data-automate-heading]")
-      ?.focus({ preventScroll: true });
+    focusHeading();
   }, [view.step, view.automation?.id, builderSession]);
 
   const resetRef = useRef<() => void>(() => {});
@@ -177,7 +180,16 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
       icon: "copy",
       onClick: async () => {
         try {
-          await copyFromSuggested(automation);
+          const copy = await copyFromSuggested(automation);
+          // From the suggestion's own workspace, open the copy so the user sees
+          // what was made; in the library the new Saved row shows it.
+          if (view.step === AUTOMATION_STEPS.RUN) {
+            go({
+              step: AUTOMATION_STEPS.RUN,
+              automation: copy,
+              source: "saved",
+            });
+          }
         } catch (error) {
           console.error("Failed to copy suggested automation:", error);
           onError?.(`Failed to copy automation: ${automation.name}`);
@@ -193,6 +205,7 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
     try {
       await deleteAutomation(automation.id);
       if (view.automation?.id === automation.id) go(LIBRARY);
+      else focusHeadingAfterDelete.current = true;
     } catch (error) {
       console.error("Failed to delete automation:", error);
       onError?.(`Failed to delete automation: ${automation.name}`);
@@ -314,7 +327,14 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
       <Modal
         opened={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        onExitTransitionEnd={() => setPendingDelete(null)}
+        onExitTransitionEnd={() => {
+          setPendingDelete(null);
+          // The row whose menu opened the dialog is gone, so focus cannot return to it.
+          if (focusHeadingAfterDelete.current) {
+            focusHeadingAfterDelete.current = false;
+            focusHeading();
+          }
+        }}
         title={t("automate.delete.title", "Delete automation?")}
         centered
         zIndex={Z_INDEX_AUTOMATE_MODAL}

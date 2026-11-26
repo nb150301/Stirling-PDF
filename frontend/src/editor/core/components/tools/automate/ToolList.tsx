@@ -1,4 +1,4 @@
-import { Fragment, Suspense } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader, Menu } from "@mantine/core";
 import { ActionIcon } from "@editor/ui/ActionIcon";
@@ -55,6 +55,37 @@ export default function ToolList({
   onAdd,
 }: ToolListProps) {
   const { t } = useTranslation();
+  const listRef = useRef<HTMLDivElement>(null);
+  // A move re-renders the list and can disable the control that had focus (Move
+  // up on what is now step 1), which drops focus and hides the hover-only arrows.
+  // Focus goes back to the same control on the moved step, or the next enabled one.
+  const [focusAfterMove, setFocusAfterMove] = useState<{
+    stepId: string;
+    label: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!focusAfterMove) return;
+    const card = listRef.current?.querySelector(
+      `[data-step-id="${focusAfterMove.stepId}"]`,
+    );
+    const candidates = [
+      card?.querySelector<HTMLButtonElement>(
+        `button[aria-label="${focusAfterMove.label}"]`,
+      ),
+      ...Array.from(card?.querySelectorAll<HTMLButtonElement>("button") ?? []),
+    ];
+    candidates.find((button) => button && !button.disabled)?.focus();
+    setFocusAfterMove(null);
+  }, [focusAfterMove, steps]);
+
+  const menuLabelAt = (index: number) =>
+    t("automate.steps.menu", "More for step {{n}}", { n: index + 1 });
+
+  const move = (index: number, delta: -1 | 1, label: string) => {
+    setFocusAfterMove({ stepId: steps[index].id, label });
+    onMove(index, delta);
+  };
 
   const renderStep = (step: AutomationTool, index: number) => {
     if (!step.operation) {
@@ -107,6 +138,7 @@ export default function ToolList({
     const settingsLabel = t("automate.steps.settings", "Step settings");
     const moveUpLabel = t("automate.steps.moveUp", "Move up");
     const moveDownLabel = t("automate.steps.moveDown", "Move down");
+    const menuLabel = menuLabelAt(index);
 
     const meta = !ready ? (
       <button
@@ -126,6 +158,7 @@ export default function ToolList({
     return (
       <AutomationStepCard
         index={index}
+        stepId={step.id}
         title={toolDisplayName(t, toolRegistry, step.operation)}
         meta={meta}
         expanded={expanded}
@@ -143,7 +176,7 @@ export default function ToolList({
                   size="sm"
                   className={classes.stepMove}
                   disabled={index === 0}
-                  onClick={() => onMove(index, -1)}
+                  onClick={() => move(index, -1, moveUpLabel)}
                   aria-label={moveUpLabel}
                   title={moveUpLabel}
                 >
@@ -155,7 +188,7 @@ export default function ToolList({
                   size="sm"
                   className={classes.stepMove}
                   disabled={index === steps.length - 1}
-                  onClick={() => onMove(index, 1)}
+                  onClick={() => move(index, 1, moveDownLabel)}
                   aria-label={moveDownLabel}
                   title={moveDownLabel}
                 >
@@ -182,9 +215,7 @@ export default function ToolList({
                   variant="tertiary"
                   accent="neutral"
                   size="sm"
-                  aria-label={t("automate.steps.menu", "More for step {{n}}", {
-                    n: index + 1,
-                  })}
+                  aria-label={menuLabel}
                 >
                   <Icon name="ellipsis-vertical" size={16} />
                 </ActionIcon>
@@ -193,14 +224,14 @@ export default function ToolList({
                 <Menu.Item
                   leftSection={<Icon name="arrow-up" size={16} />}
                   disabled={index === 0}
-                  onClick={() => onMove(index, -1)}
+                  onClick={() => move(index, -1, menuLabelAt(index - 1))}
                 >
                   {t("automate.steps.moveUp", "Move up")}
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<Icon name="arrow-down" size={16} />}
                   disabled={index === steps.length - 1}
-                  onClick={() => onMove(index, 1)}
+                  onClick={() => move(index, 1, menuLabelAt(index + 1))}
                 >
                   {t("automate.steps.moveDown", "Move down")}
                 </Menu.Item>
@@ -256,7 +287,11 @@ export default function ToolList({
       <span className={classes.fieldLabel}>
         {t("automate.steps.label", "Steps")}
       </span>
-      <div className={classes.stepList} style={{ marginTop: "0.375rem" }}>
+      <div
+        className={classes.stepList}
+        style={{ marginTop: "0.375rem" }}
+        ref={listRef}
+      >
         {steps.map((step, index) => (
           <Fragment key={step.id}>
             {index > 0 && <StepConnector />}

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToolRegistry } from "@editor/contexts/ToolRegistryContext";
 import { useNavigationActions } from "@editor/contexts/NavigationContext";
@@ -28,9 +29,9 @@ const NEW_PIPELINE_PATH = `${PORTAL_BASENAME}/pipelines/new`;
 export function automationToPipelineDraft(
   automation: AutomationConfig,
   registry: Partial<ToolRegistry>,
+  executable = getExecutableTools(registry),
 ): Policy | null {
   if (automation.operations.length === 0) return null;
-  const executable = getExecutableTools(registry);
   const steps = [];
   for (const op of automation.operations) {
     const tool = executable.find((entry) => entry.toolId === op.operation);
@@ -58,9 +59,19 @@ export function useOpenAsPipeline(): PipelineOpener {
   const navigate = useNavigate();
   const { actions } = useNavigationActions();
 
+  const executable = useMemo(() => getExecutableTools(allTools), [allTools]);
+
   return (automation) => {
     if (!HAS_PORTAL || !portalAccess) return null;
-    const draft = automationToPipelineDraft(automation, allTools);
+    let draft: Policy | null;
+    try {
+      draft = automationToPipelineDraft(automation, allTools, executable);
+    } catch (error) {
+      // Runs while rendering every row: stored parameters a tool cannot map must
+      // cost this one menu item, not the whole panel.
+      console.warn("Cannot offer this automation as a pipeline:", error);
+      return null;
+    }
     if (!draft) return null;
     return () =>
       // Through the guard, so unsaved edits get the same warning as any other navigation.

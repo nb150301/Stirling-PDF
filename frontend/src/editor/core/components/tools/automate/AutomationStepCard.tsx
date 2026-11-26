@@ -15,6 +15,8 @@ interface AutomationStepCardProps {
   expanded?: boolean;
   /** Draws the card and its number in the warning colour until it is opened. */
   needsSettings?: boolean;
+  /** Marks the card so a caller can find it again after a reorder. */
+  stepId?: string;
   /**
    * Makes the head clickable. Clicks on a control inside the head, or in a
    * portal it opens (a menu), go to that control instead.
@@ -64,6 +66,7 @@ export default function AutomationStepCard({
   expanded = false,
   needsSettings = false,
   onHeadClick,
+  stepId,
   children,
 }: AutomationStepCardProps) {
   const { t } = useTranslation();
@@ -83,6 +86,7 @@ export default function AutomationStepCard({
       data-needs-settings={needsSettings || undefined}
       data-status={status}
       data-clickable={onHeadClick ? true : undefined}
+      data-step-id={stepId}
       data-testid="automation-step-card"
     >
       <div

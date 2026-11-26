@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader, Text } from "@mantine/core";
 import { Button } from "@editor/ui/Button";
@@ -121,10 +121,22 @@ export default function AutomationRun({
     setIsUndoing(true);
     try {
       await onUndo();
+      setExecutionSteps(initialSteps(automation));
     } finally {
       setIsUndoing(false);
     }
   };
+
+  // The run button that had focus unmounts when results arrive, so focus moves
+  // to the summary rather than falling to the page.
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const hadResultsRef = useRef(hasResults);
+  useEffect(() => {
+    if (hasResults && !hadResultsRef.current) {
+      summaryRef.current?.focus({ preventScroll: true });
+    }
+    hadResultsRef.current = hasResults;
+  }, [hasResults]);
 
   const executeAutomation = async () => {
     if (!hasFiles) return;
@@ -264,7 +276,12 @@ export default function AutomationRun({
 
       {hasResults ? (
         <>
-          <div className={classes.summary} role="status">
+          <div
+            className={classes.summary}
+            role="status"
+            ref={summaryRef}
+            tabIndex={-1}
+          >
             <div className={classes.summaryTitle}>
               <Icon
                 name="circle-check"
