@@ -168,6 +168,10 @@ async function runAutomationToResults(context: PlayContext) {
 
 export const Panel: Story = {};
 
+export const SuggestedAutomationTooltip: Story = {
+  play: openTooltip({ text: SUGGESTED }),
+};
+
 export const ImportAutomation: Story = {
   play: async (context) => {
     const panel = await panelOf(context);
@@ -337,6 +341,10 @@ export const SavedAutomation: Story = {
   play: async (context) => {
     await saveToLibrary(context);
   },
+};
+
+export const SavedAutomationTooltip: Story = {
+  play: openTooltip({ text: SAVED.name }, { after: saveToLibrary }),
 };
 
 export const SavedAutomationMenu: Story = {

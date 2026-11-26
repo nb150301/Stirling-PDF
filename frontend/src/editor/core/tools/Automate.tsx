@@ -93,10 +93,10 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
 
   // Library, workspace and builder replace one another in place, so the control
   // that had focus is gone after a move; focus the new view's heading instead
-  // of letting it fall to <body>. Skipped on the first render, when the user
-  // has not moved yet.
+  // of letting it fall to <body>. Not on arrival, when the user has not moved.
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const hasMovedRef = useRef(false);
+  const viewKey = `${view.step}:${view.automation?.id ?? ""}:${builderSession}`;
+  const lastViewKeyRef = useRef(viewKey);
   // A library delete removes the row whose menu opened the dialog, so focus goes
   // to the heading once both the delete and the dialog's close have finished,
   // in whichever order they land.
@@ -112,14 +112,14 @@ const Automate = ({ onPreviewFile, onComplete, onError }: BaseToolProps) => {
       ?.querySelector<HTMLElement>("[data-automate-heading]")
       ?.focus({ preventScroll: true });
   useEffect(() => {
-    if (!hasMovedRef.current) {
-      hasMovedRef.current = true;
-      return;
-    }
+    // Compared with the last view rather than skipping the first run, which
+    // StrictMode's second effect pass would otherwise take as a move.
+    if (lastViewKeyRef.current === viewKey) return;
+    lastViewKeyRef.current = viewKey;
     // "Edit step" lands focus on that step in the builder instead.
     if (view.focusStepIndex !== undefined) return;
     focusHeading();
-  }, [view.step, view.automation?.id, builderSession, view.focusStepIndex]);
+  }, [viewKey, view.focusStepIndex]);
 
   const resetRef = useRef<() => void>(() => {});
   resetRef.current = () => {

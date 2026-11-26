@@ -73,8 +73,11 @@ export default function AutomationSelection({
     existingOperationLists,
   );
 
-  const { name: activityChainName, draftName } =
-    useActivityChainText(toolRegistry);
+  const {
+    name: activityChainName,
+    ranBy,
+    draftName,
+  } = useActivityChainText(toolRegistry);
 
   const activityChainConfig = (chain: ActivityChain): AutomationConfig => {
     const now = new Date().toISOString();
@@ -174,6 +177,11 @@ export default function AutomationSelection({
               }
               onClick={() => onOpenSaved(automation)}
               actions={savedActions(automation)}
+              description={automation.description}
+              operations={automation.operations.map((op) =>
+                typeof op === "string" ? op : op.operation,
+              )}
+              toolRegistry={toolRegistry}
             />
           ))}
         </section>
@@ -190,6 +198,12 @@ export default function AutomationSelection({
               title={activityChainName(chain)}
               badgeIcon="activity"
               onClick={() => onCreateFromActivity(activityChainConfig(chain))}
+              description={`${ranBy(chain)} ${t(
+                "automate.selection.activity.description",
+                "Save it as an automation and run it with one click.",
+              )}`}
+              operations={chain.operations}
+              toolRegistry={toolRegistry}
             />
           ))}
         </section>
@@ -208,6 +222,9 @@ export default function AutomationSelection({
               badgeIcon={automation.icon}
               onClick={() => onOpenSuggested(config)}
               actions={suggestedActions(config)}
+              description={config.description}
+              operations={automation.operations.map((op) => op.operation)}
+              toolRegistry={toolRegistry}
             />
           );
         })}

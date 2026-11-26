@@ -2414,6 +2414,7 @@ stepDone = "Step {{current}} of {{total}} done: {{tool}}"
 upload = "Upload"
 
 [automate.selection.activity]
+description = "Save it as an automation and run it with one click."
 title = "Frequent workflows"
 
 [automate.selection.saved]
